@@ -1,0 +1,592 @@
+{
+ "659": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:18:32"
+ },
+ "3555": {
+  "status": "number",
+  "number": 14,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:18:41"
+ },
+ "3937": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:18:44"
+ },
+ "3266": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:18:47"
+ },
+ "824": {
+  "status": "number",
+  "number": 18,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:18:50"
+ },
+ "1846": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:18:53"
+ },
+ "1253": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:19:05"
+ },
+ "3978": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:19:07"
+ },
+ "981": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:19:15"
+ },
+ "1661": {
+  "status": "number",
+  "number": 26,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:19:18"
+ },
+ "3732": {
+  "status": "number",
+  "number": 6,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:19:28"
+ },
+ "4607": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:19:30"
+ },
+ "1946": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:19:32"
+ },
+ "3765": {
+  "status": "number",
+  "number": 20,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:19:36"
+ },
+ "3717": {
+  "status": "number",
+  "number": 16,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:19:40"
+ },
+ "4348": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:19:41"
+ },
+ "1509": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:19:43"
+ },
+ "4141": {
+  "status": "number",
+  "number": 20,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:19:45"
+ },
+ "788": {
+  "status": "number",
+  "number": 17,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:19:51"
+ },
+ "792": {
+  "status": "number",
+  "number": 14,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:19:55"
+ },
+ "234": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:19:57"
+ },
+ "1546": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:20:05"
+ },
+ "2413": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:20:06"
+ },
+ "2862": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:20:13"
+ },
+ "2054": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:20:14"
+ },
+ "3438": {
+  "status": "number",
+  "number": 1,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:20:25"
+ },
+ "2977": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:20:29"
+ },
+ "3592": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:20:31"
+ },
+ "2112": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:20:33"
+ },
+ "4504": {
+  "status": "number",
+  "number": 1,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:20:36"
+ },
+ "1266": {
+  "status": "number",
+  "number": 6,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:20:40"
+ },
+ "773": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:20:41"
+ },
+ "4746": {
+  "status": "number",
+  "number": 20,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:21:22"
+ },
+ "3361": {
+  "status": "number",
+  "number": 11,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:21:24"
+ },
+ "4678": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:21:25"
+ },
+ "2856": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:21:27"
+ },
+ "1359": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:21:28"
+ },
+ "120": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:21:29"
+ },
+ "3822": {
+  "status": "number",
+  "number": 23,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:21:33"
+ },
+ "3245": {
+  "status": "number",
+  "number": 11,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:21:40"
+ },
+ "702": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:21:41"
+ },
+ "620": {
+  "status": "number",
+  "number": 66,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:21:43"
+ },
+ "655": {
+  "status": "number",
+  "number": 21,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:21:44"
+ },
+ "1978": {
+  "status": "number",
+  "number": 11,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:21:47"
+ },
+ "3913": {
+  "status": "number",
+  "number": 20,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:21:51"
+ },
+ "2058": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:21:56"
+ },
+ "4742": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:21:57"
+ },
+ "3382": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:02"
+ },
+ "4143": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:04"
+ },
+ "2925": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:05"
+ },
+ "4155": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:22"
+ },
+ "3665": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:24"
+ },
+ "2617": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:22:26"
+ },
+ "1911": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:28"
+ },
+ "3965": {
+  "status": "number",
+  "number": 15,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:22:30"
+ },
+ "980": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:31"
+ },
+ "4089": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:32"
+ },
+ "1507": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:22:52"
+ },
+ "5": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:54"
+ },
+ "2736": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:22:58"
+ },
+ "947": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:22:59"
+ },
+ "2877": {
+  "status": "number",
+  "number": 11,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:01"
+ },
+ "990": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:02"
+ },
+ "1207": {
+  "status": "number",
+  "number": 27,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:05"
+ },
+ "4767": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:06"
+ },
+ "1532": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:08"
+ },
+ "2077": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:12"
+ },
+ "3915": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:14"
+ },
+ "3760": {
+  "status": "number",
+  "number": 27,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:16"
+ },
+ "2878": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:19"
+ },
+ "4204": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:20"
+ },
+ "3527": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:22"
+ },
+ "4085": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:24"
+ },
+ "823": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:25"
+ },
+ "953": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:26"
+ },
+ "3692": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:29"
+ },
+ "2615": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:30"
+ },
+ "3036": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:31"
+ },
+ "2742": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:32"
+ },
+ "495": {
+  "status": "number",
+  "number": 17,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:35"
+ },
+ "366": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:36"
+ },
+ "2621": {
+  "status": "number",
+  "number": 3,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:38"
+ },
+ "1366": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:40"
+ },
+ "2285": {
+  "status": "number",
+  "number": 11,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:41"
+ },
+ "1550": {
+  "status": "number",
+  "number": 6,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:43"
+ },
+ "4580": {
+  "status": "number",
+  "number": 66,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:44"
+ },
+ "3337": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:46"
+ },
+ "1138": {
+  "status": "number",
+  "number": 4,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:23:49"
+ },
+ "1407": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:50"
+ },
+ "827": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:23:57"
+ },
+ "1765": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:24:06"
+ },
+ "940": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:24:07"
+ },
+ "4526": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:24:09"
+ },
+ "1069": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:24:10"
+ },
+ "3520": {
+  "status": "number",
+  "number": 10,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:24:11"
+ },
+ "3909": {
+  "status": "unknown",
+  "excluded": [],
+  "t": "2026-11-29 08:24:12"
+ },
+ "1937": {
+  "status": "number",
+  "number": 8,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:24:14"
+ },
+ "649": {
+  "status": "number",
+  "number": 17,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:24:16"
+ },
+ "3959": {
+  "status": "number",
+  "number": 19,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:24:18"
+ },
+ "515": {
+  "status": "number",
+  "number": 17,
+  "visible": true,
+  "excluded": [],
+  "t": "2026-11-29 08:24:25"
+ }
+}
