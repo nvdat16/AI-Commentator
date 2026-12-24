@@ -1,0 +1,20 @@
+# BoT-SORT + ReID SoccerNet (OSNet x1.0, models/osnet_x1_0_soccernet_reid.pt) qua pipeline/tracker_reid.py.
+# Thử 2026-12-16 (experiments/break_link_2026-12-16). Còn lại giống botsort_soccer.yaml. Bản feature YOLO: botsort_reid_soccer.yaml.
+# Detector chạy ở conf thấp (config.DET_CONF = 0.1): box 0.1-0.3 KHÔNG tạo track mới, chỉ dùng ở bước ghép
+# thứ 2 của BYTE để giữ track cũ khi detector thấy mờ (cầu thủ xa, bị che một phần).
+tracker_type: botsort
+track_high_thresh: 0.3    # bước ghép 1: box chắc chắn
+track_low_thresh: 0.1     # bước ghép 2: box 0.1-0.3 chỉ nối vào track đang có
+new_track_thresh: 0.4     # track mới cần box >= 0.4 (ít track rác từ box yếu)
+track_buffer: 50          # giữ track mất dấu ~2 s ở 25 fps (bị che khi 2 cầu thủ cắt nhau)
+match_thresh: 0.8
+fuse_score: True
+
+# Bù chuyển động camera: không có GMC thì khi camera pan, Kalman dự đoán sai chỗ -> box nhỏ không còn chồng
+# lên dự đoán (IoU = 0) -> mất track. sparseOptFlow nhanh (~vài ms ở downscale 2).
+gmc_method: sparseOptFlow
+
+proximity_thresh: 0.5
+appearance_thresh: 0.8
+with_reid: True           # embedding OSNet chỉ ở frame detect (--det-every), frame flow bỏ qua
+model: models/osnet_x1_0_soccernet_reid.pt

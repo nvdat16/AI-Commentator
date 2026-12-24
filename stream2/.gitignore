@@ -1,0 +1,42 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# weights (tải bằng download_models.py, quá nặng để commit)
+models/*
+!models/.gitkeep
+*.pth
+*.ckpt
+
+outputs/
+
+# YOLO weights ultralytics tự tải (yolo26s-soccer.pt thì được commit)
+yolo11*.pt
+yolo26n*.pt
+yolo26s.pt
+yolo26s-pose.pt
+
+# video input (nặng, không commit)
+/*.mp4
+/*.mkv
+
+# benchmark / thí nghiệm: clip cắt ra và output render (nặng, tạo lại được) — chỉ commit RESULTS.md, json, log
+experiments/**/clips/
+experiments/**/runs/
+
+# clip cắt từ video để thử nghiệm (vài trăm MB)
+clips/
+
+# thí nghiệm, báo cáo: chỉ giữ local (file đã commit trước đây vẫn được track)
+experiments/
+reports/
+pipeline.PNG
+
+# tập đánh giá: chỉ commit eval/video1 (nhãn số áo thật); tập mới (vd eval/xcut) giữ local
+eval/*
+!eval/video1/
+
+# SoccerNet-v3 gốc (tools/download_dataset.py) và bộ detect build từ nó (tools/build_det_dataset.py), rất nặng
+dataset/
+data/
