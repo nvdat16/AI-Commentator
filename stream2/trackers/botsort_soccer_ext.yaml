@@ -1,4 +1,4 @@
-# BoT-SORT + chuyển động camera do pipeline tính (pipeline/tracker_gmc.py, MotionTracker 320 px) thay cho GMC
+# BoT-SORT + chuyển động camera do pipeline tính (pipeline/track/tracker_gmc.py, MotionTracker 320 px) thay cho GMC
 # sparseOptFlow 960 px của ultralytics. Còn lại giống botsort_soccer.yaml (experiments/break_link_2026-12-16).
 # BoT-SORT = bytetrack_soccer.yaml + bù chuyển động camera (GMC). Trên clip_3400 không giảm đứt track so với
 # bytetrack_soccer.yaml mà tracker chậm ~3 lần -> không mặc định; thử khi video pan rất nhanh.

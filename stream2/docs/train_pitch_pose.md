@@ -11,7 +11,7 @@ Vì sao làm:
 - YOLO-pose chỉ mất ~70 ms mỗi lần. Nếu đủ chính xác thì minimap gần như không làm chậm pipeline.
 
 Pipeline không cần sửa gì thêm. Model mới xuất cùng 32 điểm mốc, cùng thứ tự với `PitchConfig.vertices`
-(`pipeline/pitch.py`), nên dùng thẳng với `--calib roboflow --pitch-model <file>`. Homography RANSAC, optical flow, EMA
+(`pipeline/field/pitch.py`), nên dùng thẳng với `--calib roboflow --pitch-model <file>`. Homography RANSAC, optical flow, EMA
 và camera gate vẫn như cũ.
 
 ## 0. Tổng quan
@@ -19,7 +19,7 @@ và camera gate vẫn như cũ.
 | Bước | Ở đâu | Thời gian ước tính |
 |---|---|---|
 | 1. Tải SN-Calibration-2023 (train 2.56 GB, valid 0.5 GB) | Mac hoặc Kaggle | vài phút |
-| 2. Chuyển nhãn vạch sân → nhãn YOLO-pose 32 điểm (`tools/pitch_pose_data.py`) | Mac (MPS) hoặc Kaggle (GPU) | valid ~20 phút trên Mac có `--pnl-init`; train lâu hơn ~5× |
+| 2. Chuyển nhãn vạch sân → nhãn YOLO-pose 32 điểm (`tools/train/pitch_pose_data.py`) | Mac (MPS) hoặc Kaggle (GPU) | valid ~20 phút trên Mac có `--pnl-init`; train lâu hơn ~5× |
 | 3. Train `yolo26s-pose` imgsz 960 | Kaggle T4 | xem thời gian epoch đầu rồi nhân lên |
 | 4. Đánh giá trên GSR valid + đo tốc độ | Mac | ~10 phút |
 | 5. Dùng trong pipeline | — | — |
@@ -42,12 +42,12 @@ cd data/sn_calib && unzip -q train.zip && unzip -q valid.zip && rm train.zip val
 Thêm dữ liệu (tuỳ chọn): GSR train (`dataset/SoccerNetGS/train`, đã có sẵn trên máy) cũng có nhãn vạch sân.
 **Không dùng GSR valid để train**, vì nó là tập đánh giá ở bước 4.
 
-## 2. Chuyển nhãn (`tools/pitch_pose_data.py`)
+## 2. Chuyển nhãn (`tools/train/pitch_pose_data.py`)
 
 ```bash
-python tools/pitch_pose_data.py sncalib data/sn_calib/train --out data/pitch_pose --split train --pnl-init --sheet 16
-python tools/pitch_pose_data.py sncalib data/sn_calib/valid --out data/pitch_pose --split val   --pnl-init --sheet 16
-python tools/pitch_pose_data.py gsr dataset/SoccerNetGS/train --every 25 --out data/pitch_pose --split train --pnl-init
+python tools/train/pitch_pose_data.py sncalib data/sn_calib/train --out data/pitch_pose --split train --pnl-init --sheet 16
+python tools/train/pitch_pose_data.py sncalib data/sn_calib/valid --out data/pitch_pose --split val   --pnl-init --sheet 16
+python tools/train/pitch_pose_data.py gsr dataset/SoccerNetGS/train --every 25 --out data/pitch_pose --split train --pnl-init
 ```
 
 Công cụ làm gì với mỗi ảnh:
@@ -144,10 +144,10 @@ model.train(
 
 ```bash
 # sai số mét trên GSR valid, cùng thước đo với PnLCalib / model Roboflow / KpSFR
-python tools/gsr_calib_eval.py dataset/SoccerNetGS/valid --backend roboflow --pitch-model models/pitch32_s960.pt \
+python tools/score/gsr_calib_eval.py dataset/SoccerNetGS/valid --backend roboflow --pitch-model models/pitch32_s960.pt \
     --pitch-imgsz 960 --every 50 --gate --out experiments/<ngày>_pitch32/gsr
 # tốc độ đoạn 5 s, calib mỗi frame và mỗi 5 frame
-python tools/benchmark.py --source <clip 5 s> --durations 5 --repeats 3 --out experiments/<ngày>_pitch32/bench_pe1 \
+python tools/compare/benchmark.py --source <clip 5 s> --durations 5 --repeats 3 --out experiments/<ngày>_pitch32/bench_pe1 \
     -- --minimap --calib roboflow --pitch-model models/pitch32_s960.pt --pitch-imgsz 960 --pitch-every 1
 ```
 
