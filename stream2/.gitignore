@@ -37,6 +37,6 @@ pipeline.PNG
 eval/*
 !eval/video1/
 
-# SoccerNet-v3 gốc (tools/download_dataset.py) và bộ detect build từ nó (tools/build_det_dataset.py), rất nặng
+# SoccerNet-v3 gốc (tools/train/download_dataset.py) và bộ detect build từ nó (tools/train/build_det_dataset.py), rất nặng
 dataset/
 data/

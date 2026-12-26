@@ -32,29 +32,31 @@ from tqdm import tqdm
 from ultralytics import YOLO
 
 import config
-from pipeline.aggregator import TrackletVoter, split_track
-from pipeline.ball import BallDetector, add_ball_callback, ball_at, bridges as ball_bridges
-from pipeline.dedup import add_dedup_callback
-from pipeline.gallery import assign_numbers
-from pipeline.roster import filter_reads, load_roster, map_teams
-from pipeline.device import pick_device
-from pipeline.identity import IdentityLinker, presplit, remap
-from pipeline.legibility import LegibilityModel
-from pipeline.minimap import MinimapRenderer, draw_debug, overlay, smooth_positions
-from pipeline.pitch import PitchCalibrator, PitchConfig, project
-from pipeline.profiler import StepTimer
-from pipeline.async_ocr import AsyncWorker, OcrWorker
-from pipeline.batch_detect import KeyDetector, lookahead
-from pipeline.leg_head import LAYERS as LEG_HEAD_LAYERS, LegHeadScorer
-from pipeline.propagate import BoxPropagator, feed_tracker
-from pipeline.camera import MotionTracker, image_points
-from pipeline.tracker_gmc import attach, wants_external
-from pipeline.shots import ShotDetector
-from pipeline.str_recognizer import JerseyNumberRecognizer
-from pipeline.digit_reader import DigitJerseyReader
-from pipeline.tiling import OwnTracker, tiled_detect
-from pipeline.team import TeamClassifier, text_ink
-from pipeline.torso import match_pose_to_box, torso_box, torso_box_closeup, torso_from_bbox, touches_bottom
+from pipeline.jersey.aggregator import TrackletVoter, split_track
+from pipeline.detect.ball import BallDetector, add_ball_callback, ball_at, bridges as ball_bridges
+from pipeline.detect.dedup import add_dedup_callback
+from pipeline.players.gallery import assign_numbers
+from pipeline.jersey.roster import filter_reads, load_roster, map_teams
+from pipeline.common.device import pick_device
+from pipeline.players.identity import IdentityLinker, presplit, remap
+from pipeline.players.reid_memory import MODEL as MEMORY_MODEL, CropStore, ReIDMemory, player_table
+from pipeline.players.swap_cut import SwapCutter, centre
+from pipeline.jersey.legibility import LegibilityModel
+from pipeline.field.minimap import MinimapRenderer, draw_debug, overlay, smooth_positions
+from pipeline.field.pitch import PitchCalibrator, PitchConfig, project
+from pipeline.common.profiler import StepTimer
+from pipeline.common.async_ocr import AsyncWorker, OcrWorker
+from pipeline.detect.batch_detect import KeyDetector, lookahead
+from pipeline.jersey.leg_head import LAYERS as LEG_HEAD_LAYERS, LegHeadScorer
+from pipeline.track.propagate import BoxPropagator, feed_tracker
+from pipeline.common.camera import MotionTracker, image_points
+from pipeline.track.tracker_gmc import attach, wants_external
+from pipeline.common.shots import ShotDetector
+from pipeline.jersey.str_recognizer import JerseyNumberRecognizer
+from pipeline.jersey.digit_reader import DigitJerseyReader
+from pipeline.detect.tiling import OwnTracker, tiled_detect
+from pipeline.players.team import TeamClassifier, text_ink
+from pipeline.jersey.torso import match_pose_to_box, torso_box, torso_box_closeup, torso_from_bbox, touches_bottom
 
 VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v"}
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
@@ -79,7 +81,7 @@ def parse_args(argv=None):
                     help="bỏ box trùng khác class (gk/player/ref) trên cùng người khi IoU > ngưỡng; 0 = tắt")
     ap.add_argument("--tile", action=argparse.BooleanOptionalAction, default=config.TILE,
                     help=f"detect thêm trên lưới tile {config.TILE_GRID} ở vùng xa camera {config.TILE_REGION} "
-                         "để bắt cầu thủ nhỏ (chậm hơn; đo trước bằng tools/far_report.py --video)")
+                         "để bắt cầu thủ nhỏ (chậm hơn; đo trước bằng tools/compare/far_report.py --video)")
     ap.add_argument("--stride", type=int, default=config.FRAME_STRIDE)
     ap.add_argument("--min-box-height", type=int, default=config.MIN_BOX_HEIGHT)
     ap.add_argument("--legibility-th", type=float, default=config.LEGIBILITY_THRESHOLD)
@@ -191,6 +193,10 @@ def parse_args(argv=None):
                          "cụm ngoại hình (SoccerNet-ReID) gộp chung -> number_source 'gallery' (không dùng cùng --link)")
     ap.add_argument("--gallery-theta", type=float, default=config.GALLERY_THETA,
                     help="ngưỡng gộp (khoảng cách cosine); nhỏ hơn = gán ít hơn nhưng đúng hơn")
+    ap.add_argument("--reid-memory", action=argparse.BooleanOptionalAction, default=config.REID_MEMORY,
+                    help="(--link --img-link) sửa danh tính bằng ngoại hình: cắt player_id ở chỗ lẫn 2 đồng đội (số áo bỏ "
+                         "phiếu lại), rồi nối thêm trong cùng shot, kể cả khi mất dấu lâu; thêm cột number_guess / "
+                         f"guess_status (cần <models-dir>/{config.GALLERY_REID_FILE})")
     ap.add_argument("--teams", action=argparse.BooleanOptionalAction, default=True,
                     help="chia 2 đội theo màu áo (histogram HSV + KMeans), tô màu bbox/minimap theo đội")
 
@@ -239,6 +245,8 @@ def parse_args(argv=None):
     if a.pitch_every is None:
         a.pitch_every = config.PITCH_EVERY[a.calib]
     a.det_every = max(1, a.det_every)
+    if a.reid_memory and not (a.link and a.img_link and a.teams):
+        ap.error("--reid-memory cần --link --img-link --teams (đều bật mặc định)")
     if a.tile and (a.det_batch or a.leg_head):
         ap.error("--tile không dùng cùng --det-batch / --leg-head")
     if a.leg_head and (a.reader != "parseq" or a.no_legibility):
@@ -315,7 +323,7 @@ class PlayerJerseyPipeline:
         if args.leg_head:
             lh = models_dir / config.LEG_HEAD_FILE
             if not lh.exists():
-                raise SystemExit(f"Không có {lh} cho --leg-head. Train bằng tools/train_leg_head.py.")
+                raise SystemExit(f"Không có {lh} cho --leg-head. Train bằng tools/train/train_leg_head.py.")
             self.leg_head = LegHeadScorer(lh, self.device, Path(args.det_model).name)
             print(f"[init] leg-head: {lh.name}, ngưỡng {self.leg_head.threshold:.3f}, lọc trước ResNet34")
         self.pitch_cfg = PitchConfig(length=args.pitch_size[0], width=args.pitch_size[1])
@@ -323,7 +331,7 @@ class PlayerJerseyPipeline:
         if args.minimap:
             pm, pnl = None, None
             if args.calib == "pnlcalib":
-                from pipeline.calib_pnl import PnLCalibModel
+                from pipeline.field.calib_pnl import PnLCalibModel
                 if tuple(args.pitch_size) != (105.0, 68.0):
                     print("[warn] PnLCalib dùng sân 105x68 cố định (theo SoccerNet) -> bỏ qua --pitch-size")
                     self.pitch_cfg = PitchConfig()
@@ -357,17 +365,26 @@ class PlayerJerseyPipeline:
             print(f"[init] ball: {args.ball_model} (class {self.ball.cls}), nối qua cắt cảnh bằng người giữ bóng")
         self.reid = None
         if args.reid and args.minimap and args.link:
-            from pipeline.reid import OSNetEmbedder
+            from pipeline.players.reid import OSNetEmbedder
             rw = models_dir / config.REID_FILE
             if not rw.exists():
                 raise SystemExit(f"Không có weights re-ID {rw}. Chạy `python download_models.py`.")
             self.reid = OSNetEmbedder(rw, self.device)
             print(f"[init] re-ID: {self.reid.arch} ({rw.name}), box >= {config.REID_MIN_BOX_HEIGHT}px, mỗi {args.stride} frame")
+        self.memory_reid = None
+        self.crop_fps = SEQ_FPS                            # process_video đặt lại theo fps của video
+        if args.reid_memory:
+            from pipeline.players.reid_memory import Embedder
+            mw = Path(args.models_dir) / config.GALLERY_REID_FILE
+            if not mw.exists():
+                raise SystemExit(f"Không có weights re-ID {mw} cho --reid-memory.")
+            self.memory_reid = Embedder(mw, self.device)
+            print(f"[init] reid-memory: {mw.name}, cắt chỗ lẫn đồng đội + nối thêm player_id trong từng shot")
         self.gallery_reid = None
         if args.gallery and args.minimap and args.link:
             print("[init] --gallery chưa hỗ trợ cùng --minimap --link (IdentityLinker tự gán số theo chuỗi): bỏ qua")
         elif args.gallery:
-            from pipeline.reid import make_embedder
+            from pipeline.players.reid import make_embedder
             gw = models_dir / config.GALLERY_REID_FILE
             if not gw.exists():
                 raise SystemExit(f"Không có weights re-ID {gw} cho --gallery.")
@@ -449,7 +466,7 @@ class PlayerJerseyPipeline:
                "n_mirror0": self.calib.n_mirror if self.calib is not None else 0}
         shot_id, shot_start, id_offset, max_id = 0, 0, 0, 0
         if "with_reid: true" in Path(a.tracker).read_text().lower():
-            from pipeline.tracker_reid import install
+            from pipeline.track.tracker_reid import install
             install(self.device)                           # BoT-SORT + OSNet riêng (model: models/osnet_*.pt)
         own = OwnTracker(a.tracker) if a.tile or split_det else None   # tự gọi tracker (detection gộp tile / detect tách riêng)
         geo["tile_extra"] = 0
@@ -466,6 +483,8 @@ class PlayerJerseyPipeline:
         calib_q = (AsyncWorker(lambda job: self._calib_frame(job, prof, geo, frame_log), a.calib_queue,
                                self.device, name="calib") if self.calib is not None and a.async_calib else None)
         last_key = 0
+        store = CropStore(self.crop_fps) if self.memory_reid is not None else None    # --reid-memory: crop cho OSNet
+        geo["crops"] = store
         gcount = defaultdict(int)                          # --gallery: số keyframe đã thấy của mỗi track
         gbuf = []                                          # --gallery: [((frame, track), crop)] chờ embed theo lô
 
@@ -607,6 +626,10 @@ class PlayerJerseyPipeline:
             for b, t, c, cl in zip(boxes, ids, confs, clss):
                 frame_log.append((idx, int(t), *[int(v) for v in b], float(c), int(cl), shot_id, None, None, ""))
             prev_boxes = boxes
+            if store is not None and idx % store.step == 0:
+                with prof("5e. reid-memory: giữ crop", n_items=len(boxes)):
+                    store.add(idx, frame, boxes, ids, [role_of(self.class_names[int(c)]) != "referee"
+                                                       and int(c) != ball_cls for c in clss])
 
             # --- minimap: homography ảnh -> sân, chiếu chân cầu thủ (mọi frame, kể cả không có cầu thủ)
             if self.calib is not None:
@@ -914,7 +937,7 @@ class PlayerJerseyPipeline:
         gbuf.clear()
 
     def _gallery(self, frame_log, tracks, roles, team_of, det_num, det_src, gemb):
-        """Tầng 3 (--gallery, pipeline/gallery.py): tracklet = track, tách theo tracks[tid]['segments'] (--split-tracks).
+        """Tầng 3 (--gallery, pipeline/players/gallery.py): tracklet = track, tách theo tracks[tid]['segments'] (--split-tracks).
         Tracklet chưa có số được phân cụm ngoại hình cùng các tracklet đã có số trong cùng (shot, đội); nhận số thì ghi
         vào det_num, det_src = 'gallery'. -> thống kê + danh sách gán (kèm 'dist' để thử ngưỡng thấp hơn offline)."""
         frames_of, shot_at = defaultdict(list), {}
@@ -956,6 +979,42 @@ class PlayerJerseyPipeline:
                 "tracklets": len(items), "with_emb": sum(t["emb"] is not None for t in items),
                 "unnumbered_with_emb": sum(t["emb"] is not None and t["num"] < 0 for t in items),
                 "assigned": len(out), "dets_assigned": n_det, "assignments": out}
+
+    def _reid_memory(self, frame_log, geo, team_of, det_pid, det_num, det_src, players, fps, prof):
+        """--reid-memory: cắt player_id ở chỗ lẫn đồng đội (pipeline/players/swap_cut.py), rồi nối thêm trong từng shot
+        (pipeline/players/reid_memory.py). Sửa det_pid, det_num, det_src tại chỗ.
+        -> (players mới, {(frame, track): (số suy ra, trạng thái)}, thống kê)."""
+        vkw, crops = voter_kw(self.args), geo["crops"].crops
+        with prof("7g. reid-memory: chọn crop", n_items=len(frame_log)):
+            dets = [(*r[:6], self.class_names[r[7]], r[8]) for r in frame_log]
+            cutter = SwapCutter(dets, det_pid, det_num, team_of, geo["reads"], vkw, fps)
+            chosen = cutter.select(crops)
+        with prof("7h. reid-memory: OSNet", n_items=len(chosen)):
+            emb = dict(zip(chosen, self.memory_reid([crops[k] for k in chosen])))
+        with prof("7i. reid-memory: cắt", n_items=len(players)):
+            emb = centre(emb, team_of)
+            pid, number, n_cut = cutter.cut(emb, MEMORY_MODEL["cut"])
+            changed = 0
+            for k, n in number.items():
+                if n != det_num[k]:
+                    det_num[k], det_src[k] = n, "read" if n > 0 else ""
+                    changed += 1
+        with prof("7j. reid-memory: nối", n_items=len(players)):
+            img = image_points({(r[0], r[1]): r[2:6] for r in frame_log}, geo["motion"], {r[0]: r[8] for r in frame_log},
+                               geo["hd"], config.LINK_IMG_MAX_HOLD, config.LINK_IMG_HD_BREAK)
+            mem = ReIDMemory(dets, pid, number, team_of, img, geo["reads"], emb, vkw, fps)
+            n_short = mem.link(mem.short_pairs(), MEMORY_MODEL["short"])
+            n_long = mem.link(mem.long_pairs(), MEMORY_MODEL["long"])
+            guess = mem.guesses()
+            det_guess = {k: guess[p] for k, p in pid.items() if p in guess}
+            det_pid.update((k, mem.owner[p]) for k, p in pid.items())
+            table = player_table(players, dets, det_pid, det_num, team_of, geo["reads"])
+        stats = {"cuts": n_cut, "dets_number_changed": changed, "links_short": n_short, "links_long": n_long,
+                 "players_before": len(players), "players_after": len(table),
+                 "crops": len(crops), "crops_mb": round(geo["crops"].megabytes(), 1), "embedded": len(chosen),
+                 "guesses": dict(Counter(s for _, s in guess.values()))}
+        geo["crops"] = None                               # trả RAM trước khi render
+        return table, det_guess, stats
 
     def _fill_gaps(self, frame_log, geo):
         """Frame chưa có H trong shot -> lan H qua chuyển động camera (PitchCalibrator.fill_gaps), chiếu lại chân
@@ -1115,6 +1174,7 @@ class PlayerJerseyPipeline:
             total = min(total or a.max_frames, a.max_frames)
 
         prof = StepTimer(self.device, sync=not (a.async_ocr or (a.async_calib and a.minimap)))
+        self.crop_fps = fps
         t_start = time.perf_counter()
         voter, frame_log, span, stats, geo, teamer = self.analyse(read_frames(src, a.max_frames), total, prof, crops_dir)
         elapsed = time.perf_counter() - t_start
@@ -1198,6 +1258,7 @@ class PlayerJerseyPipeline:
             with prof("7f. gallery (Tầng 3)", n_items=len(geo["gemb"])):
                 gallery_stats = self._gallery(frame_log, tracks, roles, team_of, det_num, det_src, geo["gemb"])
         det_pid, players, link_stats = {}, None, None
+        det_guess, memory_stats = {}, None                # --reid-memory: (frame, track) -> (số suy ra, trạng thái)
         if do_link:
             with prof("7d. link identities", n_items=len(frame_log)):
                 linker = IdentityLinker(fps, config, voter_kw(a))
@@ -1214,7 +1275,7 @@ class PlayerJerseyPipeline:
                         size[1], roles, team_of, fps, config)
                 img = None
                 if a.img_link and geo["motion"]:
-                    # đoạn không có H -> nối theo toạ độ ảnh đã bù chuyển động camera (pipeline/camera.py)
+                    # đoạn không có H -> nối theo toạ độ ảnh đã bù chuyển động camera (pipeline/common/camera.py)
                     img = image_points({(r[0], r[1]): (r[2], r[3], r[4], r[5]) for r in frame_log}, geo["motion"],
                                        {r[0]: r[8] for r in frame_log}, geo["hd"], config.LINK_IMG_MAX_HOLD,
                                        config.LINK_IMG_HD_BREAK)
@@ -1244,6 +1305,9 @@ class PlayerJerseyPipeline:
                         json.dump(linker.ball_links, f, indent=1)
             for k, (pid, num, how) in ident.items():
                 det_pid[k], det_num[k], det_src[k] = pid, num, how
+            if self.memory_reid is not None and geo["motion"]:
+                players, det_guess, memory_stats = self._reid_memory(frame_log, geo, team_of, det_pid, det_num, det_src,
+                                                                     players, fps, prof)
             ids = defaultdict(lambda: defaultdict(int))     # track -> player_id -> số frame
             for (fr, tid), pid in det_pid.items():
                 ids[tid][pid] += 1
@@ -1261,6 +1325,7 @@ class PlayerJerseyPipeline:
             json.dump({"source": str(src), "fps": fps, "frame_size": list(size), "shots": geo["shots"],
                        "minimap": mm_summary,
                        "teams": team_info, "roster": roster_info, "link": link_stats, "gallery": gallery_stats,
+                       **({"reid_memory": memory_stats} if memory_stats is not None else {}),
                        "players": players,
                        "tracks": tracks,
                        "det_every": a.det_every, "propagate": "flow-track" if a.det_every > 1 else None,
@@ -1284,12 +1349,14 @@ class PlayerJerseyPipeline:
         with open(out_dir / "detections.csv", "w", newline="") as f:
             w = csv.writer(f)
             w.writerow(["frame", "track_id", "x1", "y1", "x2", "y2", "det_conf", "jersey_number", "number_source",
-                        "player_id", "class", "team", "shot_id", "x_m", "y_m", "h_status"])
+                        "player_id", "class", "team", "shot_id", "x_m", "y_m", "h_status",
+                        *(["number_guess", "guess_status"] if memory_stats is not None else [])])
             for row in frame_log:
                 k = row[:2]
                 w.writerow([*row[:6], f"{row[6]:.3f}", det_num[k], det_src[k], det_pid.get(k, ""),
                             self.class_names[row[7]], team_of.get(k, -1), row[8],
-                            "" if row[9] is None else row[9], "" if row[10] is None else row[10], row[11]])
+                            "" if row[9] is None else row[9], "" if row[10] is None else row[10], row[11],
+                            *(det_guess.get(k, (-1, "")) if memory_stats is not None else ())])
         if positions is not None:
             # vị trí đã làm mượt, chỉ những frame chiếu được; toạ độ (0,0) = góc sân, x dọc chiều dài
             status = {f: h[1] for f, h in geo["homs"].items()}
@@ -1359,6 +1426,12 @@ class PlayerJerseyPipeline:
                   f"không chắc {100 * ls['dets_uncertain'] / max(ls['dets_total'], 1):.1f}% | "
                   f"{ls['players_with_number']} cầu thủ có số: {', '.join(pid for _, _, pid in pl)}")
             print(f"    cảnh báo trùng (cùng player_id 2 lần trong 1 frame): {ls['dup_frame_ids']} lần")
+        if memory_stats is not None:
+            m = memory_stats
+            print(f"  reid-memory: cắt {m['cuts']} chỗ nghi lẫn đồng đội ({m['dets_number_changed']} box đổi số áo), "
+                  f"nối thêm {m['links_short']} chỗ đứt ngắn + {m['links_long']} lần mất dấu lâu, "
+                  f"{m['players_before']} -> {m['players_after']} player_id | embed {m['embedded']}/{m['crops']} crop "
+                  f"({m['crops_mb']} MB) | đoạn có số suy ra: {m['guesses']}")
         if mm_summary is not None:
             s = mm_summary
             print(f"  minimap: {geo['shots']} shot | frame có phép chiếu: kp {s['pct_kp']}%, flow {s['pct_flow']}%, "
@@ -1415,6 +1488,7 @@ class PlayerJerseyPipeline:
                             "conf": a.conf, "tile": a.tile, "enc_split": a.enc_split,
                             "link_solver": a.link_solver, "reid": a.reid, "xcut": a.xcut,
                             "gallery": a.gallery_theta if self.gallery_reid is not None else None,
+                            "reid_memory": a.reid_memory,
                             "roster": a.roster,
                             "detect_ball": bool(a.detect_ball and self.ball is None), "labels": a.labels,
                             "str_model": Path(a.str_model).name if a.reader == "parseq" else None,

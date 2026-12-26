@@ -35,13 +35,13 @@ PLAYER_CLASS_NAMES = ["person", "player", "goalkeeper", "goalie"]
 #   bytetrack_soccer.yaml + conf 0.1: 7.5 / 1000 (-29%), số áo phủ 45.8%                       <- mặc định
 #   botsort_soccer.yaml (thêm GMC)  : 7.5 / 1000, số áo phủ 38.1%, tracker chậm gấp ~3 lần
 # Từ 2026-12-16 mặc định = botsort_soccer_ext.yaml: BoT-SORT + GMC dùng chuyển động camera 320 px của pipeline
-# (pipeline/tracker_gmc.py). GSR valid so với ByteTrack: IDF1 60.5 -> 65.1, đổi ID -21%, số áo P/R 93.7/57.9 ->
+# (pipeline/track/tracker_gmc.py). GSR valid so với ByteTrack: IDF1 60.5 -> 65.1, đổi ID -21%, số áo P/R 93.7/57.9 ->
 # 95.0/60.4, cầu thủ đúng/sai 777/70 -> 777/65, cùng tốc độ (47 fps). experiments/break_link_2026-12-16 mục 7.
 TRACKER = str(ROOT / "trackers" / "botsort_soccer_ext.yaml")
 
 LEGIBILITY_FILE = "legibility_resnet34_soccer_20240215.pth"
 # PARSeq gốc của paper (fine-tune trên SoccerNet Jersey, crop theo pose) — tải được qua download_models.py, là điểm
-# khởi tạo của tools/parseq_train.py.
+# khởi tạo của tools/train/parseq_train.py.
 STR_BASE_FILE = "parseq_epoch=24-step=2575-val_accuracy=95.6044-val_NED=96.3255.ckpt"
 # Mặc định từ 2026-12-12: fine-tune trên crop thân áo của chính pipeline (GSR train + SN-Jersey + 269 trận SoccerNet-v3).
 # Đo (đọc lại cùng crop): GSR valid cầu thủ đúng/sai 629/190 -> 742/77, P 78.6 -> 92.6%; video1 track đúng/sai
@@ -60,12 +60,12 @@ JERSEY_DET_CONF = 0.25
 # giảm track đúng 17 -> 12-13/45, recall 41% -> 28-34% (box < 80px gần như mất) -> giữ toàn thân. experiments/jersey320_2026-12-09
 JERSEY_CROP = (0.0, 0.0, 1.0, 1.0)
 # Minimap: calibration camera <-> sân
-#   yolo: yolo26s-pose 32 điểm tự train (tools/pitch_pose_data.py trên SN-Calibration + GSR train, docs/train_pitch_pose.md)
+#   yolo: yolo26s-pose 32 điểm tự train (tools/train/pitch_pose_data.py trên SN-Calibration + GSR train, docs/train_pitch_pose.md)
 #     + homography RANSAC — MẶC ĐỊNH từ 2026-12-14. GSR valid: H 93.1%, sai số trung vị 0.57 m (ft30, 12-17), 39 ms/lần (M1);
 #     minimap mỗi 5 frame gần như không làm chậm pipeline. Yếu ở camera cáp bay thấp góc sân.
 #     experiments/pitch_yolo26s_2026-12-14. 'roboflow' = tên cũ của backend này (model Roboflow cũ sai 5.6 m, đã thay).
 #   pnlcalib: PnLCalib (HRNet keypoints 57 + vạch có tên 23, train SoccerNet) — chính xác hơn (95.4%, 0.57 m), chậm ~20×
-# MV (multi-view, mặc định từ 2026-12-01) vs SV: trên 480 frame mẫu của 1_720p (tools/calib_compare.py,
+# MV (multi-view, mặc định từ 2026-12-01) vs SV: trên 480 frame mẫu của 1_720p (tools/compare/calib_compare.py,
 # experiments/calib_mv_2026-12-01): frame cả 2 có H lệch nhau trung vị 0.25 m (camera chính như nhau); MV có H thêm
 # 19 frame (SV 165 -> MV 184): 13 frame góc sau khung thành / trên cao lúc đá phạt đền ĐÚNG khi xem vạch chiếu ngược,
 # 6 frame camera thấp cạnh khung thành (phạt góc) phần lớn SAI và lỗi reprojection không phân biệt được (1.3-2.1 px).
@@ -100,10 +100,10 @@ MODEL_URLS = {
 DET_CONF = 0.1
 DET_IMGSZ = 1280                        # cầu thủ trong video broadcast khá nhỏ -> imgsz lớn
 # YOLO26 end2end không có NMS giữa các class -> 1 người có thể có box 'goalkeeper' + 'referee' chồng khít
-# (best.pt: ~2% box). Bỏ box conf thấp hơn khi IoU > ngưỡng với box người KHÁC class (pipeline/dedup.py). 0 = tắt.
+# (best.pt: ~2% box). Bỏ box conf thấp hơn khi IoU > ngưỡng với box người KHÁC class (pipeline/detect/dedup.py). 0 = tắt.
 DEDUP_IOU = 0.7
 # --tile: detect thêm trên tile (vùng xa camera) để bắt cầu thủ nhỏ. Chậm hơn ~(1 + số tile) lần ở bước detect.
-# Chỉ bật khi tools/far_report.py --video cho thấy full frame bỏ sót nhiều cầu thủ nhỏ.
+# Chỉ bật khi tools/compare/far_report.py --video cho thấy full frame bỏ sót nhiều cầu thủ nhỏ.
 TILE = False
 TILE_GRID = (3, 1)                      # (cột, hàng)
 TILE_REGION = (0.0, 0.0, 1.0, 0.6)      # vùng cắt tile (tỉ lệ x1, y1, x2, y2): nửa trên = phía xa camera chính
@@ -114,20 +114,20 @@ TILE_IOS = 0.5                          # box tile trùng box đã có (giao / b
 
 # ---------------------------------------------------------------- jersey recognition
 # --phi N (--det-every): detector + tracker chỉ chạy mỗi N frame (và ở frame cắt cảnh); frame ở giữa box dời theo optical
-# flow rồi đưa vào tracker như detection giả (flow-track, pipeline/propagate.py), không đọc số áo ở frame dự đoán.
+# flow rồi đưa vào tracker như detection giả (flow-track, pipeline/track/propagate.py), không đọc số áo ở frame dự đoán.
 # flow-track so với detect mọi frame (3000 frame v2_m05-08, Mac): N=3 IDF1 86.6%, recall box 98.1%, 1.8x nhanh hơn;
 # N=5 82.0%, 96.8%, 2.7x (experiments/flow_track_2026-12-05). Mặc định 3 từ 2026-12-07.
 # 2026-12-12 đo bằng nhãn số áo (GSR valid, PARSeq v3): N=5 tốt hơn N=3 — cầu thủ đúng / sai 742 / 77 -> 769 / 75,
 # cầu thủ xa 317 -> 336 đúng, 1.34x nhanh hơn; track ít bị cắt nên số lan ra nhiều box hơn (experiments/phi5_2026-12-12).
 # Mặc định 5 từ 2026-12-12.
 DET_EVERY = 5
-# --async-ocr: đọc số áo trên luồng riêng (pipeline/async_ocr.py), detect + track không chờ OCR; kết quả giống chạy tuần tự.
+# --async-ocr: đọc số áo trên luồng riêng (pipeline/common/async_ocr.py), detect + track không chờ OCR; kết quả giống chạy tuần tự.
 # Bật mặc định từ 2026-12-13: Mac, đoạn 10 s nhanh thêm 10-15% (720p 7.8 -> 7.0 s, 1080p 10.6 -> 9.6 s;
 # experiments/parseq_batch_2026-12-13). --no-async-ocr để tắt.
 FLOW_WIDTH = 0                          # --flow-width: optical flow dời box trên ảnh rộng tối đa N px, ảnh xám tính 1 lần (0 = bản gốc; nên dùng 1920, 960 kém)
 DET_BATCH = 0                           # --det-batch: gom N keyframe detect 1 lô trên luồng riêng, nhìn trước (0 = tắt)
 LEG_HEAD = False                        # --leg-head: đầu nhỏ trên đặc trưng detector lọc bớt crop trước ResNet34
-LEG_HEAD_FILE = "leg_head_d1280.pt"     # tools/train_leg_head.py; ngưỡng nằm trong file
+LEG_HEAD_FILE = "leg_head_d1280.pt"     # tools/train/train_leg_head.py; ngưỡng nằm trong file
 LEG_BATCH = 0                           # --leg-batch: dồn crop nhiều keyframe, mỗi lần gọi ResNet34 đúng N crop (0 = từng frame; nên dùng 32)
 ASYNC_OCR = True
 OCR_QUEUE = 16                          # số frame tối đa chờ OCR
@@ -143,7 +143,7 @@ TORSO_PADDING = 5
 # So sánh trên liver-mu.mp4 (2500 frame): bbox nhận ra 35 track vs pose 22, nhanh hơn ~5%, 0 crop mất vì thiếu keypoint.
 TORSO_MODE = "hybrid"
 # 'hybrid' (mặc định từ 2026-11-25): box nhỏ cắt theo tỉ lệ bbox; box cao >= TORSO_POSE_MIN_H hoặc chạm mép dưới frame
-# (close-up bị cắt ngang, 34% box >= 250px trên video1) cắt theo keypoint vai/hông (pipeline/torso.torso_box_closeup)
+# (close-up bị cắt ngang, 34% box >= 250px trên video1) cắt theo keypoint vai/hông (pipeline/jersey/torso.torso_box_closeup)
 # vì tỉ lệ bbox rơi vào mặt/vai. Box bị cắt mà không có pose -> bỏ; box nguyên vẹn -> fallback tỉ lệ bbox.
 TORSO_POSE_MIN_H = 200
 POSE_IMGSZ = 640                        # pose chỉ chạy cho cầu thủ lớn -> imgsz nhỏ là đủ
@@ -198,7 +198,7 @@ USE_BIAS = True                         # ưu tiên số 2 chữ số (0.61 vs 0
 VOTE_MIN_AGREE = 1
 VOTE_AGREE_PROB = 0.99
 VOTE_AGREE_SHARE = 1.0
-# Tách track theo đoạn trước khi bỏ phiếu (aggregator.split_track; thử offline bằng tools/resplit.py). Chỉ khi không
+# Tách track theo đoạn trước khi bỏ phiếu (aggregator.split_track; thử offline bằng tools/offline/resplit.py). Chỉ khi không
 # --link (với --link, IdentityLinker tự chia đoạn). video1 (nhãn đã loại crop người khác): P/R 64.5/56.8 -> 68.7/57.5,
 # track sai 12 -> 11. SoccerNet GSR valid (966 cầu thủ): P/R 74.6/39.0 -> 78.6/38.5, cầu thủ sai số 224 -> 190 (ở xa
 # 123 -> 99). experiments/split_2026-12-09
@@ -221,7 +221,7 @@ PITCH_EVERY = {"pnlcalib": 10,          # chạy calibration mỗi N frame; gi�
 # yolo 5 (2026-12-14, 3000 frame 1_720p): lệch so với calib mọi frame trung vị 0.10 m, p90 0.61 m (mỗi 10: 0.20 / 1.20 m);
 # đoạn 5 s 720p 4.2 s (mỗi 10: 3.7 s, không minimap 3.6 s).
 # pnlcalib 5 -> 10 (2026-12-05, 3000 frame 1_720p phút 5-8): 1.5x nhanh hơn, vị trí lệch so với 5: trung vị 0.07 m,
-# p90 0.29 m, 99.3% < 1 m, độ phủ 99.5%. 15: 1.8x nhưng mất ~3% vị trí (tools/pitch_every_eval.py).
+# p90 0.29 m, 99.3% < 1 m, độ phủ 99.5%. 15: 1.8x nhưng mất ~3% vị trí (tools/compare/pitch_every_eval.py).
 PITCH_RANSAC_M = 1.0                    # ngưỡng inlier RANSAC (mét trên sân)
 PITCH_MAX_REPROJ_M = 1.0                # lỗi reprojection trung vị tối đa để tin homography
 PITCH_MAX_JUMP_M = 5.0                  # H mới lệch H dự đoán > N mét -> coi là sai (trong cùng shot)
@@ -265,7 +265,7 @@ LINK_VEL_POINTS = 10                    # số điểm cuối/đầu đoạn đ�
 LINK_VMAX = 10.0                        # giới hạn tốc độ ước lượng (m/s), chặn nhiễu phép chiếu
 LINK_W_VEL = 0.3                        # trọng số đổi vận tốc đột ngột
 # Ghép: 'global' = Hungarian trên từng cụm ứng viên (max Σ LINK_ACCEPT - chi phí), 'greedy' = tham lam (bản cũ).
-# Benchmark cắt track nhân tạo trên clip_3400 (518 chỗ đứt có đáp án, chỉ dùng chuyển động, tools/link_bench.py):
+# Benchmark cắt track nhân tạo trên clip_3400 (518 chỗ đứt có đáp án, chỉ dùng chuyển động, tools/offline/link_bench.py):
 #                                                 benchmark                       | dữ liệu thật: số áo nhờ nối
 #   greedy, ambiguity 0.15, crowd 1.0 (cũ)       : đúng 56%, sai 48 (chính xác 85.8%) | 5.3% detection
 #   global, accept 1.2, ambiguity 0.3, crowd 0.5 : đúng 72%, sai 37 (91.0%)           | 5.2%   <- mặc định
@@ -276,7 +276,7 @@ LINK_ACCEPT = 1.2                       # chỉ nối cặp có chi phí < N (kh
 LINK_AMBIGUITY = 0.3                    # bỏ cặp mà phương án tốt nhất không có nó chỉ kém < N -> mập mờ, không nối
 LINK_CROWD_MARGIN = 0.5                 # cầu thủ cùng đội khác cách vị trí dự đoán <= (khoảng cách tới B + N m) -> không nối
 # Nối theo toạ độ ảnh khi 1 trong 2 đoạn không có vị trí trên sân (không có H): ảnh đã bù chuyển động camera
-# (pipeline/camera.py), px -> "mét giả" theo chiều cao người, rồi dùng chung các luật nối ở trên.
+# (pipeline/common/camera.py), px -> "mét giả" theo chiều cao người, rồi dùng chung các luật nối ở trên.
 # experiments/break_link_2026-12-16
 LINK_IMAGE = True
 LINK_PRESPLIT = True                    # --link: tách track (split_track: đội / số áo đổi rõ) trước khi nối, mỗi đoạn
@@ -298,7 +298,7 @@ LINK_IMG_HD_BREAK = 0.25                # ...trừ khi histogram đổi > N (c�
 # đứng gần > REID_MARGIN (khoảng cách cosine) -> cho nối, số áo truyền qua đó là 'uncertain'.
 # Đo trên clip_3400: trong đám đông ngoại hình chỉ chọn đúng ~62% (đồng đội mặc áo giống hệt; LDA theo video không
 # giúp), benchmark cắt track: +5 nối đúng / +3 nối sai -> mặc định tắt. Giữ lại để thay model re-ID riêng cho bóng đá.
-# 2026-11-25, Deep-EIoU OSNet (SportsMOT) trên clip_3400 (tools/reid_bench.py + link_bench --emb):
+# 2026-11-25, Deep-EIoU OSNet (SportsMOT) trên clip_3400 (tools/offline/reid_bench.py + link_bench --emb):
 #   phân biệt đồng đội < 3 m: rank-1 67.9% (MSMT17) -> 89.3%; link_bench tổng 387 đúng/33 sai (không re-ID)
 #   -> 392/22 (MSMT17: 380/32). Nhưng chỗ đứt THẬT: chỉ 5/96 cặp đám đông được phân định (45 cặp B quá ngắn, thiếu emb)
 #   -> vẫn tắt mặc định cho tới khi kiểm tra bằng mắt.
@@ -311,7 +311,7 @@ REID_FRAMES = 10                        # trung bình embedding N frame cuối A
 REID_MIN_BOX_HEIGHT = 40                # px
 
 # ---------------------------------------------------------------- Tầng 3: số áo nhờ ngoại hình TRONG SHOT (--gallery)
-# pipeline/gallery.py: trong mỗi (shot, đội), phân cụm ngoại hình (SoccerNet-ReID) mọi tracklet, tracklet cùng số gộp
+# pipeline/players/gallery.py: trong mỗi (shot, đội), phân cụm ngoại hình (SoccerNet-ReID) mọi tracklet, tracklet cùng số gộp
 # sẵn, 2 tracklet có mặt cùng lúc / 2 số khác nhau không bao giờ chung cụm. Tracklet chưa đọc được số rơi vào cụm có số
 # -> nhận số đó, number_source = 'gallery' (độ tin thấp hơn 'read'). Đo 2026-12-11 bằng run.py --gallery trên GSR
 # valid (58 clip, experiments/gallery_2026-12-11/RESULTS.md), so với baseline cùng lần chạy (P 78.8 / R 38.6):
@@ -328,12 +328,18 @@ GALLERY_MIN_BOX_HEIGHT = 8              # px
 GALLERY_EMB_FIRST = 10                  # embedding ở N keyframe đầu của mỗi track ...
 GALLERY_EMB_EVERY = 10                  # ... sau đó cứ N keyframe 1 lần (giới hạn bộ nhớ / thời gian với track dài)
 GALLERY_BATCH = 64                      # gom N crop rồi mới embed 1 lần (= batch của embedder)
+
+# ---------------------------------------------------------------- sửa danh tính bằng ngoại hình (--reid-memory)
+# Sau IdentityLinker, với OSNet SoccerNet-ReID (GALLERY_REID_FILE): cắt player_id ở chỗ lẫn 2 đồng đội và bỏ phiếu số áo
+# lại (pipeline/players/swap_cut.py), rồi nối các đoạn trong cùng shot, kể cả khi mất dấu > 6 s (pipeline/players/reid_memory.py).
+# Thêm cột number_guess / guess_status. Số đo: experiments/swap_cut_2026-12-26/RESULTS.md. Tắt vì tốn thêm thời gian.
+REID_MEMORY = False
 # Gặp nhau: 2 đồng đội cách nhau < ENC_R m -> tracker hay hoán ID / làm đứt track. Cắt track ở đó (A | E | B),
 # rồi quyết định lại A -> B bằng chuyển động trước lần gặp (tin tracker trừ khi có bằng chứng rõ là đã hoán ID).
 # Số áo chỉ có nhờ nối qua 1 lần gặp không phân định rõ = 'uncertain'.
 ENC_SPLIT = False                       # mặc định tắt: trên clip_3400 không thêm được lần nối đúng nào, độ phủ -1.8 điểm
 
-# --ball (cần --minimap --link): nối định danh QUA CẮT CẢNH bằng người giữ bóng (pipeline/ball.py). Close-up không có
+# --ball (cần --minimap --link): nối định danh QUA CẮT CẢNH bằng người giữ bóng (pipeline/detect/ball.py). Close-up không có
 # phép chiếu nên IdentityLinker không nối được; người giữ bóng trước/sau khi cắt thường là cùng 1 người.
 # TẮT mặc định (thử 2026-11-28 trên clip 3000 frame của video1, experiments/ball_bridge_2026-11-28/RESULTS.md):
 # 22 cắt cảnh, ngưỡng chuẩn -> 0 cặp; ngưỡng nới -> 8 cặp, chỉ 2 đúng (và đúng nhờ may), minimap 38.5% -> 37.5%.

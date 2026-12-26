@@ -28,7 +28,7 @@ video ─► detect1280.pt (player + goalkeeper, bóng) mỗi 5 frame (--phi 5) 
    PnLCalib (chậm hơn).
 3. Chạy cell 1 → 5 (cài đặt, model tự train, chọn video, chạy pipeline có minimap), cell 6–8 xem kết quả; cell 7b in
    backend minimap đã chạy.
-4. (Tuỳ chọn) Cell 9 đo tốc độ trên GPU bằng `tools/benchmark.py`: cấu hình mặc định, detector imgsz 1280, không render,
+4. (Tuỳ chọn) Cell 9 đo tốc độ trên GPU bằng `tools/compare/benchmark.py`: cấu hình mặc định, detector imgsz 1280, không render,
    đoạn 1 / 5 / 10 s, 3 chế độ: không minimap, minimap YOLO-pose (mặc định), minimap PnLCalib (so sánh, `BENCH_PNL`).
 
 Hoặc chạy bằng lệnh:
@@ -46,7 +46,7 @@ Cú pháp chung: `bash scripts/<script>.sh <video> [output_dir] [flag thêm cho 
 **Cấu hình tăng tốc** (mặc định tắt, 2026-12-23): `--flow-width 1920 --det-batch 3 --leg-head --leg-batch 32`. GSR valid 58 clip trên
 Mac M1: 22.07 → 10.18 ms/frame gồm đọc ảnh, cầu thủ đúng / sai 777 / 65 → 777 / 64; `video1.mp4` 720p nạp sẵn trong RAM: −44 đến −46%
 trên 300 frame. Chưa đo trên T4. Số áo có trễ thêm ~2 giây, chỉ hợp video có sẵn. Cần `models/leg_head_d1280.pt` (không có URL,
-train bằng `tools/train_leg_head.py`, chỉ dùng với detect1280.pt).
+train bằng `tools/train/train_leg_head.py`, chỉ dùng với detect1280.pt).
 
 Biến môi trường: `MAX_FRAMES` (test nhanh), `DEVICE`, `MODELS_DIR`, `PYTHON`.
 
@@ -107,10 +107,10 @@ ID đa góc nhìn, phía sân và vạch sân của từng box. Nằm ở HF dat
 
 ```bash
 pip install SoccerNet
-python tools/download_dataset.py                 # SoccerNet-v3 gốc -> dataset/ (~60 GB)
-python tools/build_det_dataset.py --dry-run      # xem trước lựa chọn + dung lượng
-python tools/build_det_dataset.py                # -> data/sn3_det10k (~15 GB); --viz 50 vẽ nhãn để kiểm tra
-python tools/det_compare.py --source video.mp4 --models best.pt models/detect1280.pt --out outputs/det_compare --video
+python tools/train/download_dataset.py                 # SoccerNet-v3 gốc -> dataset/ (~60 GB)
+python tools/train/build_det_dataset.py --dry-run      # xem trước lựa chọn + dung lượng
+python tools/train/build_det_dataset.py                # -> data/sn3_det10k (~15 GB); --viz 50 vẽ nhãn để kiểm tra
+python tools/compare/det_compare.py --source video.mp4 --models best.pt models/detect1280.pt --out outputs/det_compare --video
 ```
 
 ### Dataset của `yolo26s-soccer` / `best.pt`
@@ -223,12 +223,13 @@ Nhận xét:
 | `--enc-split` / `--no-enc-split` | off | (cần `--link`) xử lý riêng lúc 2 đồng đội gặp nhau (xem [Cầu thủ ở xa](#cầu-thủ-ở-xa)) |
 | `--link-solver` | `global` | (cần `--link`) `global`: ghép Hungarian tối ưu toàn cục; `greedy`: tham lam (bản cũ) |
 | `--reid` / `--no-reid` | off | (cần `--link`) ngoại hình OSNet phân định cặp nối trong đám đông (xem [Cầu thủ ở xa](#cầu-thủ-ở-xa)) |
-| `--str-model` | **`parseq_ft_v3.ckpt`** (từ 2026-12-12) | checkpoint PARSeq. `parseq_ft_v3.ckpt` = fine-tune trên crop của chính pipeline từ GSR train + SN-Jersey + 269 trận SoccerNet-v3 (2026-12-12): GSR cầu thủ sai 190 -> 77 (kết hợp `--roster`: 69), video1 track đúng 23 -> 34. `parseq_ft_v1.ckpt` = bản cũ không có SN-v3 (190 -> 175). Train lại: `tools/parseq_sn3.py` + `tools/parseq_train.py` (`experiments/parseq_ft_2026-12-11`). File tự train, không có link tải: trên Kaggle cần upload lên Kaggle Dataset (`MODELS_DIR`); thiếu file thì run.py dùng checkpoint gốc (`config.STR_BASE_FILE`) và in cảnh báo |
+| `--str-model` | **`parseq_ft_v3.ckpt`** (từ 2026-12-12) | checkpoint PARSeq. `parseq_ft_v3.ckpt` = fine-tune trên crop của chính pipeline từ GSR train + SN-Jersey + 269 trận SoccerNet-v3 (2026-12-12): GSR cầu thủ sai 190 -> 77 (kết hợp `--roster`: 69), video1 track đúng 23 -> 34. `parseq_ft_v1.ckpt` = bản cũ không có SN-v3 (190 -> 175). Train lại: `tools/train/parseq_sn3.py` + `tools/train/parseq_train.py` (`experiments/parseq_ft_2026-12-11`). File tự train, không có link tải: trên Kaggle cần upload lên Kaggle Dataset (`MODELS_DIR`); thiếu file thì run.py dùng checkpoint gốc (`config.STR_BASE_FILE`) và in cảnh báo |
 | `--roster` | — | file JSON danh sách số áo 2 đội `{"teams": [{"name": ..., "numbers": [...]}, {...}]}`: lần đọc ra số không có trong danh sách của đội bị bỏ trước khi bỏ phiếu; đội pipeline tự ghép với đội trong file theo lần đọc. GSR: precision 78.6 -> 83%, cầu thủ sai 190 -> 159 (`experiments/roster_2026-12-11`) |
 | `--detect-ball` | bật | lấy bóng từ chính lượt detect (class `ball` của `--det-model`, không chạy thêm model; bỏ box rộng > 5% ảnh để chặn logo tròn lúc chuyển cảnh). Frame không detect (`--phi`) được nội suy khi vẽ. Ghi `ball.csv` (chỉ frame detect được). `--no-detect-ball` để tắt |
 | `--labels` | `number` | nhãn trên video: `number` = chỉ `#số` (box chưa có số không ghi chữ); `full` = thêm đội A/B, id track, GK, ref (để debug) |
 | `--gallery` / `--no-gallery` | off | Tầng 3: tracklet chưa đọc được số nhận số của đồng đội đã biết số **trong cùng shot** nhờ phân cụm ngoại hình (SoccerNet-ReID); `number_source` = `gallery`. Không dùng cùng `--minimap --link` (xem [Cầu thủ ở xa](#cầu-thủ-ở-xa)) |
 | `--gallery-theta` | 0.1 | ngưỡng gộp của `--gallery` (khoảng cách cosine); nhỏ hơn = gán ít hơn nhưng đúng hơn |
+| `--reid-memory` / `--no-reid-memory` | off | sửa danh tính bằng ngoại hình (OSNet SoccerNet-ReID) sau bước nối: cắt `player_id` ở chỗ lẫn 2 đồng đội và bỏ phiếu số áo lại, rồi nối thêm **trong cùng shot**, kể cả khi mất dấu hơn 6 giây. Thêm cột `number_guess`, `guess_status`. GSR valid: cầu thủ đúng / sai số 777 / 64 -> 781 / 55, IDF1 77.5 -> 81.6, recall box 60.3 -> 59.1%. Mac: +1.4 ms/frame (cấu hình tăng tốc 10.6 -> 11.9). Cần `--link --img-link --teams` (mặc định bật) và `models/osnet_x1_0_soccernet_reid.pt` |
 
 Với `--torso-mode pose`: nếu `--det-model` không phải model pose (ví dụ `yolo26s-soccer.pt`), pipeline chạy thêm
 `--pose-model` (mặc định `yolo26n-pose.pt`) để lấy keypoints rồi ghép với bbox theo IoU.
@@ -334,7 +335,7 @@ Giới hạn:
 
 Track id của ByteTrack sống rất ngắn: trên `clip_3400`, một nửa số track kéo dài chưa tới 1 s, vì bị che khuất, cắt
 cảnh hoặc đổi ID. Số áo đọc được ở một track vì vậy bị mất khi cầu thủ sang track mới. `--link` (mặc định bật cùng
-`--minimap`, code trong `pipeline/identity.py`, tham số `LINK_*` trong `config.py`) giải quyết bằng cách:
+`--minimap`, code trong `pipeline/players/identity.py`, tham số `LINK_*` trong `config.py`) giải quyết bằng cách:
 
 1. **Ghi nhớ khi nhìn rõ**: đoạn track nào đọc được số áo (bỏ phiếu như bình thường) thì gắn số đó.
    Track bị cắt thành nhiều đoạn ở chỗ đội đổi giữa chừng (ByteTrack đổi ID giữa 2 cầu thủ khác đội).
@@ -363,7 +364,7 @@ nối. Với tracker mặc định mới (`bytetrack_soccer.yaml`): 246 đoạn,
 Trước đây con số là 44% theo cả track, nhưng gồm cả các đoạn bị gán sai số sau khi ByteTrack đổi ID.
 Ghép toàn cục + lấp phép chiếu: 246 đoạn, 47 lần nối, 96 cặp bỏ vì đám đông, 40.6% + 5.2%.
 
-Chất lượng nối đo bằng `tools/link_bench.py`: cắt nhân tạo các track dài (518 chỗ đứt có đáp án, 5 seed), ẩn số
+Chất lượng nối đo bằng `tools/offline/link_bench.py`: cắt nhân tạo các track dài (518 chỗ đứt có đáp án, 5 seed), ẩn số
 áo, đếm số chỗ được nối lại đúng / nối sai:
 
 | Cấu hình | Nối lại đúng | Nối sai | Độ chính xác | Dữ liệu thật: số áo nhờ nối |
@@ -384,12 +385,12 @@ Giới hạn:
 ## Cầu thủ ở xa
 
 Nguyên tắc: **đọc số khi gần, giữ danh tính bằng chuyển động khi xa, lan số áo cả tiến lẫn lùi** (offline,
-union-find trong `identity.py`). Đo bằng `tools/far_report.py`, thử tham số định danh bằng `tools/relink.py`:
+union-find trong `identity.py`). Đo bằng `tools/compare/far_report.py`, thử tham số định danh bằng `tools/offline/relink.py`:
 
 ```bash
-python tools/far_report.py outputs/minimap/match                          # A-E: chỉ đọc CSV
-python tools/far_report.py outputs/minimap/match --video match.mp4        # + F: recall cầu thủ nhỏ (full vs tile)
-python tools/relink.py outputs/minimap/match --set LINK_AMBIGUITY=0.2     # chạy lại định danh, không cần GPU
+python tools/compare/far_report.py outputs/minimap/match                          # A-E: chỉ đọc CSV
+python tools/compare/far_report.py outputs/minimap/match --video match.mp4        # + F: recall cầu thủ nhỏ (full vs tile)
+python tools/offline/relink.py outputs/minimap/match --set LINK_AMBIGUITY=0.2     # chạy lại định danh, không cần GPU
 ```
 
 `far_report` in theo nhóm chiều cao box: số lần track đứt giữa shot / 1000 detection, độ phủ số áo
@@ -424,12 +425,12 @@ quyết định bật `--tile`.
 Độ phủ (bao nhiêu % detection có số) không cho biết số đó đúng hay sai. Gán nhãn tay một tập track rồi chấm:
 ```bash
 # 1) chọn 100 track từ 1 lần chạy tham chiếu (40% đã có số, 40% box to nhưng chưa có số, 20% ngẫu nhiên), cắt 8 crop/track
-python tools/label_jerseys.py prepare outputs/video1_hybrid/video1 --video ../video1.mp4 --out eval/video1
+python tools/score/label_jerseys.py prepare outputs/video1_hybrid/video1 --video ../video1.mp4 --out eval/video1
 # 2) gán nhãn ở http://localhost:8765 (gõ số + Enter; U = không xác định; N = không phải cầu thủ;
 #    bấm crop = người khác). Nhãn lưu ngay vào eval/video1/labels.json, có thể dừng và gán tiếp sau
-python tools/label_jerseys.py serve eval/video1
+python tools/score/label_jerseys.py serve eval/video1
 # 3) chấm nhiều lần chạy cùng lúc (box ghép với track tham chiếu theo IoU cùng frame)
-python tools/score_jerseys.py eval/video1 outputs/video1_old/video1 outputs/video1_best/video1 outputs/video1_hybrid/video1
+python tools/score/score_jerseys.py eval/video1 outputs/video1_old/video1 outputs/video1_best/video1 outputs/video1_hybrid/video1
 ```
 Kết quả hiện có trên `eval/video1` (45 track có số, detect mọi frame):
 
@@ -454,12 +455,13 @@ nhóm "box to chưa có số" đo bỏ sót của lần chạy đó; các lần 
   (màu BGR và màu chủ đạo của mỗi đội), và thống kê `minimap` nếu bật `--minimap`. Với `--link`: mỗi track có thêm
   `player_ids`; thêm `players` (mỗi cầu thủ: đội, số, các track, số frame) và thống kê `link`. Với `--gallery`:
   `gallery` = tham số + danh sách gán (`track, first_frame, last_frame, number, dist, shot, team`); `dist` < θ' cho
-  biết kết quả ở ngưỡng θ' thấp hơn (`tools/gallery_bench.py retheta`).
+  biết kết quả ở ngưỡng θ' thấp hơn (`tools/offline/gallery_bench.py retheta`).
 - `reads.csv`: mọi lần đọc số (PARSeq, hoặc detector chữ số với `--reader yolo`): `frame, track_id, label, prob`.
   Với `--roster`: chỉ các lần đọc được giữ; lần bị loại ở `reads_dropped.csv`, và `tracks.json` có `roster`
   (tên đội ứng với đội 0/1, số lần đọc giữ/bỏ).
 - `detections.csv`: `frame, track_id, x1, y1, x2, y2, det_conf, jersey_number, number_source, player_id, class, team,
-  shot_id, x_m, y_m, h_status`. `team`, `jersey_number` và `player_id` tính theo frame. `number_source` = `read`
+  shot_id, x_m, y_m, h_status` (với `--reid-memory` thêm `number_guess, guess_status` = số suy ra nhờ nối: `confirmed` |
+  `pooled` | `inferred` | `unsure`, chỉ nên hiển thị như phỏng đoán). `team`, `jersey_number` và `player_id` tính theo frame. `number_source` = `read`
   (đoạn này có đọc ra số đó) | `linked` (nhờ nối) | `uncertain` (chỉ nhờ nối qua lần gặp đồng đội không phân định
   được, hoặc nhờ `--reid`) | `gallery` (`--gallery`: nhờ ngoại hình trong shot, độ tin thấp hơn `read`) | rỗng. `x_m, y_m` là giá trị thô, chưa làm mượt. `h_status` = `kp` | `flow` | `fill`
   (lan ngược sau cả video) | `none`.
@@ -471,17 +473,51 @@ nhóm "box to chưa có số" đo bỏ sót của lần chạy đó; các lần 
 ```
 run.py                  # entry point: analyse (pass 1) + render (pass 2)
 scripts/                # setup.sh, run_best.sh (mặc định), diagnose.sh
-tools/diagnose.py       # chẩn đoán từng bước trên mọi cầu thủ
-tools/far_report.py     # đo tracking/định danh theo kích thước box, lần gặp đồng đội, recall box nhỏ (tile)
-tools/relink.py         # chạy lại bước định danh từ CSV (không GPU) để thử tham số
-tools/link_bench.py     # benchmark bước nối có đáp án: cắt nhân tạo track dài, đếm nối lại đúng / sai
-tools/benchmark.py      # đo TỐC ĐỘ toàn pipeline trên đoạn 1 s / 5 s / 10 s (không đo độ đúng)
-tools/label_jerseys.py  # trang gán nhãn số áo thật (prepare + serve, http://localhost:8765) -> eval/<video>/labels.json
-tools/score_jerseys.py  # chấm số áo của nhiều lần chạy so với nhãn: precision / recall, theo cỡ box, lỗi sai nặng nhất
-tools/outlier_bench.py  # thử offline lọc outlier bằng re-ID trong track trước khi bỏ phiếu (+ trần theo GT của GSR)
-tools/download_dataset.py   # tải SoccerNet-v3 gốc -> dataset/
-tools/build_det_dataset.py  # SoccerNet-v3 -> bộ detect YOLO 10k ảnh (snv3-detect) + meta số áo
-tools/det_compare.py        # so 2+ detector trên 1 video (chỉ detect): số box, cỡ box, mức khớp, video cạnh nhau
+tools/
+  score/                        # chấm với nhãn thật
+    gsr_eval.py                 # số áo trên SoccerNet GSR: precision / recall, cầu thủ đúng / sai / trống
+    gsr_track_eval.py           # giữ danh tính trên GSR: IDF1, số lần đổi ID, số mảnh
+    gsr_calib_eval.py           # sai số calibration (mét) trên GSR
+    gsr_minimap_eval.py         # sai lệch vị trí minimap trên mọi frame GSR
+    label_jerseys.py/.html      # trang gán nhãn số áo thật (prepare + serve, http://localhost:8765) -> eval/<video>/labels.json
+    score_jerseys.py            # chấm số áo của nhiều lần chạy so với nhãn: precision / recall, theo cỡ box, lỗi sai nặng nhất
+  compare/                      # đo tốc độ, so cấu hình / model, chẩn đoán
+    benchmark.py                # đo TỐC ĐỘ toàn pipeline trên các đoạn video ngắn (không đo độ đúng)
+    async_calib_bench.py        # --async-calib so với chạy tuần tự
+    det_compare.py              # so 2+ detector trên 1 video (chỉ detect): số box, cỡ box, mức khớp, video cạnh nhau
+    det_every_eval.py           # --phi N so với detect mọi frame
+    pitch_every_eval.py         # vị trí trên sân khi đổi --pitch-every
+    calib_compare.py            # so nhiều backend calibration trên các frame mẫu
+    far_report.py               # đo tracking/định danh theo kích thước box, lần gặp đồng đội, recall box nhỏ (tile)
+    diagnose.py                 # chẩn đoán từng bước đọc số trên mọi cầu thủ
+  offline/                      # chạy lại / thử luật từ CSV có sẵn, không chạy lại video
+    relink.py                   # chạy lại bước định danh (không GPU) để thử tham số
+    resplit.py, resplit_all.sh  # gán lại số áo theo đoạn track
+    camera_motion.py            # tính lại chuyển động camera cho lần chạy cũ
+    vote_bench.py               # bỏ phiếu số áo lại với luật khác
+    link_bench.py               # benchmark bước nối có đáp án: cắt nhân tạo track dài, đếm nối lại đúng / sai
+    reid_bench.py               # so model re-ID cho bước nối
+    roster_bench.py             # ràng buộc đội hình
+    gallery_bench.py            # Tầng 3 (--gallery)
+    outlier_bench.py            # lọc outlier bằng re-ID trong track trước khi bỏ phiếu (+ trần theo GT của GSR)
+    switch_bench.py             # hoán ID giữa 2 cầu thủ cùng đội
+    break_pairs.py              # chỗ đứt của track đã có số: chọn cặp, gán nhãn, chấm bộ nối
+  xcut/                         # nối danh tính qua cắt cảnh
+    xcut_pairs.py               # tạo tập cặp track đánh giá
+    xcut_probe.py               # re-ID nhận đúng bao nhiêu trên tập cặp
+    xcut_link_eval.py           # chấm các lần nối qua cắt cảnh
+    xcut_review.py              # ảnh kiểm tra bằng mắt
+    replay_flags.py             # đánh dấu frame replay
+  train/                        # tải dữ liệu, tạo tập train, train model
+    download_dataset.py         # tải SoccerNet-v3 gốc (~60 GB) -> dataset/
+    build_det_dataset.py        # SoccerNet-v3 -> bộ detect YOLO 10k ảnh (snv3-detect) + meta số áo
+    parseq_data.py              # crop thân áo có nhãn từ GSR
+    parseq_sn3.py               # crop thân áo có nhãn từ SoccerNet-v3
+    parseq_snjersey.py          # crop thân áo có nhãn từ SoccerNet Jersey 2023
+    parseq_train.py             # fine-tune PARSeq
+    parseq_eval.py              # đọc lại crop đã lưu bằng 1 checkpoint PARSeq
+    pitch_pose_data.py          # nhãn vạch sân -> dataset YOLO-pose 32 điểm
+    train_leg_head.py           # train đầu chấm độ rõ số cho --leg-head
 eval/                   # tập đánh giá: manifest.json (track đã chọn), crops/, labels.json
 trackers/               # cấu hình tracker (bytetrack_soccer.yaml mặc định, botsort_soccer.yaml thêm GMC)
 detect1280.pt           # detector mặc định, YOLO26n train trên snv3-detect (5 class, có ball, staff), xem "Detector & dataset"
@@ -491,27 +527,40 @@ config.py               # đường dẫn weights, ngưỡng mặc định
 download_models.py      # tải weights legibility + PARSeq từ Google Drive
 benchmark-pipeline.ipynb  # notebook Kaggle: chạy pipeline + các cell đo tốc độ trên GPU
 pipeline/
-  legibility.py         # ResNet34 legibility classifier
-  str_recognizer.py     # PARSeq loader + inference
-  digit_reader.py       # --reader yolo: detector chữ số (jersey320) trên crop toàn thân -> số áo
-  dedup.py              # bỏ box trùng khác class (cùng người bị gán player + goalkeeper) trước tracker
-  propagate.py          # --phi: dời box theo optical flow ở frame không detect, đưa vào tracker (flow-track)
-  async_ocr.py          # luồng riêng cho OCR (--async-ocr) và calibration (--async-calib)
-  torso.py              # crop thân áo: theo keypoints COCO hoặc theo tỉ lệ bbox
-  profiler.py           # đo thời gian từng bước -> timing.json
-  aggregator.py         # bỏ phiếu số áo theo track
-  shots.py              # phát hiện cắt cảnh
-  pitch.py              # 32 điểm mốc sân -> homography ảnh->sân, kiểm tra, optical flow, lan ngược lấp khoảng trống
-  minimap.py            # vẽ minimap, làm mượt vị trí, overlay debug
-  team.py               # chia đội: histogram màu áo + KMeans, nhãn đội theo frame
-  identity.py           # nối track thành cầu thủ theo vị trí/vận tốc/hướng trên minimap (Hungarian), truyền số áo
-  reid.py               # OSNet-AIN (rút gọn từ torchreid, MIT) -> embedding ngoại hình cho --reid / --gallery
-  roster.py             # ràng buộc đội hình (--roster): đọc file danh sách số, tự ghép đội, lọc lần đọc ngoài danh sách
-  gallery.py            # Tầng 3 (--gallery): phân cụm ngoại hình có ràng buộc trong từng shot -> số cho tracklet chưa đọc được
-  ball.py               # detect bóng cho --ball (nối định danh qua cắt cảnh bằng người giữ bóng, mặc định tắt)
-  tiling.py             # detect trên tile (cầu thủ nhỏ) + gọi tracker trực tiếp với detection đã gộp
-  calib_pnl.py          # backend PnLCalib (HRNet điểm + vạch) -> homography
-  device.py
+  common/               # phần dùng chung: thiết bị, đo thời gian, luồng phụ, chuyển động camera, cắt cảnh
+    device.py           # chọn cuda / mps / cpu
+    profiler.py         # đo thời gian từng bước -> timing.json
+    async_ocr.py        # luồng riêng cho OCR (--async-ocr) và calibration (--async-calib)
+    camera.py           # chuyển động camera giữa 2 frame, toạ độ ảnh đã bù camera (nối track khi không có minimap)
+    shots.py            # phát hiện cắt cảnh
+  detect/               # phát hiện cầu thủ và bóng: detect theo batch, theo tile, bỏ box trùng
+    batch_detect.py     # --det-batch: detect keyframe theo batch trên luồng riêng
+    dedup.py            # bỏ box trùng khác class (cùng người bị gán player + goalkeeper) trước tracker
+    tiling.py           # detect trên tile (cầu thủ nhỏ) + gọi tracker trực tiếp với detection đã gộp
+    ball.py             # detect bóng cho --ball (nối định danh qua cắt cảnh bằng người giữ bóng, mặc định tắt)
+  track/                # bám vết: dời box giữa các frame detect, phần bổ sung cho BoT-SORT
+    propagate.py        # --phi: dời box theo optical flow ở frame không detect, đưa vào tracker (flow-track)
+    tracker_gmc.py      # BoT-SORT dùng chuyển động camera do pipeline tính sẵn (tracker mặc định)
+    tracker_reid.py     # BoT-SORT + OSNet (trackers/botsort_snreid_soccer.yaml)
+  jersey/               # đọc số áo: lọc độ rõ, cắt thân áo, đọc số, bỏ phiếu theo track
+    legibility.py       # ResNet34 legibility classifier
+    leg_head.py         # --leg-head: đầu nhỏ trên đặc trưng của detector, lọc bớt crop trước ResNet34
+    torso.py            # crop thân áo: theo keypoints COCO hoặc theo tỉ lệ bbox
+    str_recognizer.py   # PARSeq loader + inference
+    digit_reader.py     # --reader yolo: detector chữ số (jersey320) trên crop toàn thân -> số áo
+    aggregator.py       # bỏ phiếu số áo theo track
+    roster.py           # ràng buộc đội hình (--roster): đọc file danh sách số, tự ghép đội, lọc lần đọc ngoài danh sách
+  players/              # danh tính cầu thủ: chia đội, ngoại hình, nối và cắt track
+    team.py             # chia đội: histogram màu áo + KMeans, nhãn đội theo frame
+    reid.py             # OSNet-AIN (rút gọn từ torchreid, MIT) -> embedding ngoại hình cho --reid / --gallery
+    identity.py         # nối track thành cầu thủ theo vị trí/vận tốc/hướng trên minimap (Hungarian), truyền số áo
+    swap_cut.py         # --reid-memory, bước 1: cắt player_id ở chỗ lẫn 2 đồng đội, bỏ phiếu số áo lại
+    reid_memory.py/.json  # --reid-memory, bước 2: nối thêm trong shot bằng chuyển động + OSNet; hệ số cả 2 bước, học từ GSR train
+    gallery.py          # Tầng 3 (--gallery): phân cụm ngoại hình có ràng buộc trong từng shot -> số cho tracklet chưa đọc được
+  field/                # sân bóng: hiệu chỉnh camera sang toạ độ sân, minimap
+    pitch.py            # 32 điểm mốc sân -> homography ảnh->sân, kiểm tra, optical flow, lan ngược lấp khoảng trống
+    calib_pnl.py        # backend PnLCalib (HRNet điểm + vạch) -> homography
+    minimap.py          # vẽ minimap, làm mượt vị trí, overlay debug
 third_party/parseq/     # code strhub (PARSeq, Apache-2.0), vendor từ jersey-number-pipeline
 third_party/pnlcalib/   # PnLCalib, chỉ phần inference (GPL-2.0-or-later)
 ```
@@ -519,7 +568,7 @@ third_party/pnlcalib/   # PnLCalib, chỉ phần inference (GPL-2.0-or-later)
 ## Giới hạn
 - Với detector COCO (`yolo11m-pose.pt`), mọi "person" đều được track: trọng tài, khán giả sát biên. Detector bóng đá
   (`detect1280.pt`, mặc định) chỉ track class player + goalkeeper, tự chọn theo tên.
-- Không có bước lọc outlier bằng re-ID như paper gốc: đã thử 2026-12-11 (`tools/outlier_bench.py`,
+- Không có bước lọc outlier bằng re-ID như paper gốc: đã thử 2026-12-11 (`tools/offline/outlier_bench.py`,
   `experiments/reid_outlier_2026-12-11`), không cải thiện. Sau khi tách track, chỉ 1.8% lần đọc thuộc người khác và
   ngay cả bộ lọc hoàn hảo cũng không thêm cầu thủ đúng. ByteTrack đổi ID giữa 2 cầu thủ **khác đội** thì được tách ra
   (tách track theo đội / `--link`). Đổi ID giữa 2 cầu thủ **cùng đội** trong một đoạn thì số của track vẫn bị gán cho
@@ -533,5 +582,5 @@ third_party/pnlcalib/   # PnLCalib, chỉ phần inference (GPL-2.0-or-later)
 Weights và phương pháp nhận dạng số áo: CC BY-NC 3.0 (của repo gốc), **chỉ dùng phi thương mại**.
 PARSeq: Apache-2.0. Ultralytics YOLO: AGPL-3.0. PnLCalib (`third_party/pnlcalib`): code GPL-2.0-or-later, weights
 CC BY 4.0. Pitch keypoint model Roboflow `sports`: kiểm tra license của repo đó trước khi dùng ngoài mục đích nghiên cứu.
-OSNet (`pipeline/reid.py`, chỉ dùng với `--reid`): kiến trúc từ deep-person-reid/torchreid (MIT); weights train trên
+OSNet (`pipeline/players/reid.py`, chỉ dùng với `--reid`): kiến trúc từ deep-person-reid/torchreid (MIT); weights train trên
 MSMT17, bộ dữ liệu chỉ cho phép nghiên cứu.

@@ -1,4 +1,4 @@
-# BoT-SORT + ReID SoccerNet (OSNet x1.0, models/osnet_x1_0_soccernet_reid.pt) qua pipeline/tracker_reid.py.
+# BoT-SORT + ReID SoccerNet (OSNet x1.0, models/osnet_x1_0_soccernet_reid.pt) qua pipeline/track/tracker_reid.py.
 # Thử 2026-12-16 (experiments/break_link_2026-12-16). Còn lại giống botsort_soccer.yaml. Bản feature YOLO: botsort_reid_soccer.yaml.
 # Detector chạy ở conf thấp (config.DET_CONF = 0.1): box 0.1-0.3 KHÔNG tạo track mới, chỉ dùng ở bước ghép
 # thứ 2 của BYTE để giữ track cũ khi detector thấy mờ (cầu thủ xa, bị che một phần).
