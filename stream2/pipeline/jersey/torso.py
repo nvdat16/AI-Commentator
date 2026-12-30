@@ -1,83 +1,61 @@
-"""Cắt vùng thân áo (torso) từ keypoints COCO — giống helpers.get_points/generate_crops."""
-from typing import Optional
-
+"""Cắt vùng thân áo: theo tỉ lệ box (cầu thủ nhỏ) hoặc theo keypoint vai / hông (cầu thủ lớn, bị cắt ở mép dưới)."""
 import numpy as np
 
-# COCO keypoints: 5 vai trái, 6 vai phải, 11 hông trái, 12 hông phải
-TORSO_KPTS = [6, 5, 11, 12]
+from pipeline.common.geometry import iou
+
+SHOULDERS, HIPS = [5, 6], [11, 12]         # chỉ số keypoint COCO
 
 
-def torso_box(kpts: np.ndarray, frame_shape, kpt_conf: float, padding: int) -> Optional[tuple]:
-    """kpts: (17, 3) [x, y, conf] theo toạ độ frame. Trả về (x1, y1, x2, y2) hoặc None."""
-    if kpts is None or len(kpts) < 13:
-        return None
-    pts = kpts[TORSO_KPTS]
-    if np.any(pts[:, 2] < kpt_conf):
-        return None
-    h, w = frame_shape[:2]
-    x1 = max(0, int(pts[:, 0].min() - padding))
-    x2 = min(w - 1, int(pts[:, 0].max() + padding))
-    y1 = max(0, int(pts[:, 1].min() - padding))
-    y2 = min(h - 1, int(pts[:, 1].max()))
-    if x2 - x1 < 4 or y2 - y1 < 4:
-        return None
-    return x1, y1, x2, y2
-
-
-def torso_from_bbox(box, frame_shape, ratio) -> Optional[tuple]:
-    """Cắt thân áo theo tỉ lệ cố định của bbox, không cần pose.
-    ratio = (x1, y1, x2, y2) theo tỉ lệ chiều rộng/cao của box."""
+def torso_from_bbox(box, frame_shape, ratio):
+    """Cắt theo tỉ lệ (x1, y1, x2, y2) của box -> box thân áo, None nếu quá nhỏ."""
     h_img, w_img = frame_shape[:2]
-    bx1, by1, bx2, by2 = [float(v) for v in box[:4]]
-    w, h = bx2 - bx1, by2 - by1
-    x1 = max(0, int(bx1 + ratio[0] * w))
-    y1 = max(0, int(by1 + ratio[1] * h))
-    x2 = min(w_img - 1, int(bx1 + ratio[2] * w))
-    y2 = min(h_img - 1, int(by1 + ratio[3] * h))
+    left, top, right, bottom = (float(v) for v in box[:4])
+    w, h = right - left, bottom - top
+    x1 = max(0, int(left + ratio[0] * w))
+    y1 = max(0, int(top + ratio[1] * h))
+    x2 = min(w_img - 1, int(left + ratio[2] * w))
+    y2 = min(h_img - 1, int(top + ratio[3] * h))
     if x2 - x1 < 4 or y2 - y1 < 4:
         return None
     return x1, y1, x2, y2
 
 
-def match_pose_to_box(box, pose_boxes: np.ndarray) -> int:
-    """Chọn pose có IoU lớn nhất với box cầu thủ (dùng khi chạy pose model riêng). -1 nếu không có."""
-    if len(pose_boxes) == 0:
+def match_pose_to_box(box, pose_boxes):
+    """Vị trí pose có IoU lớn nhất với box cầu thủ, -1 nếu không có cái nào > 0.5."""
+    if not len(pose_boxes):
         return -1
-    x1 = np.maximum(box[0], pose_boxes[:, 0])
-    y1 = np.maximum(box[1], pose_boxes[:, 1])
-    x2 = np.minimum(box[2], pose_boxes[:, 2])
-    y2 = np.minimum(box[3], pose_boxes[:, 3])
-    inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
-    area = lambda b: (b[..., 2] - b[..., 0]) * (b[..., 3] - b[..., 1])
-    iou = inter / (area(np.asarray(box)) + area(pose_boxes) - inter + 1e-6)
-    i = int(iou.argmax())
-    return i if iou[i] > 0.5 else -1
+    overlap = iou(np.asarray(box)[None], pose_boxes)[0]
+    best = int(overlap.argmax())
+    return best if overlap[best] > 0.5 else -1
 
 
-def touches_bottom(box, frame_shape, margin: int = 3) -> bool:
-    """Box chạm mép dưới frame = người bị cắt ngang (close-up) -> tỉ lệ bbox không còn đúng."""
+def touches_bottom(box, frame_shape, margin=3):
+    """Box chạm mép dưới frame = người bị cắt ngang, tỉ lệ box không còn đúng."""
     return float(box[3]) >= frame_shape[0] - margin
 
 
-def torso_box_closeup(kpts: np.ndarray, box, frame_shape, kpt_conf: float, padding: int) -> Optional[tuple]:
-    """Torso cho cầu thủ lớn/bị cắt: cần 2 vai; có hông thì lấy tới hông, không có (bị cắt ngang eo, hông
-    khuất) thì kéo xuống 1.4 x độ rộng vai, không quá đáy box. Rộng tối thiểu = khoảng cách 2 vai."""
+def torso_box_closeup(kpts, box, frame_shape, kpt_conf, padding):
+    """Cắt theo keypoint -> box thân áo, None nếu không rõ 2 vai hoặc quá nhỏ. Không thấy hông thì kéo xuống 1.4 lần độ
+    rộng vai. Không quá đáy box."""
     if kpts is None or len(kpts) < 13:
         return None
-    sh = kpts[[5, 6]]
-    if np.any(sh[:, 2] < kpt_conf):
+    shoulders, hips = kpts[SHOULDERS], kpts[HIPS]
+    if np.any(shoulders[:, 2] < kpt_conf):
         return None
-    hips = kpts[[11, 12]]
     hips = hips[hips[:, 2] >= kpt_conf]
     h, w = frame_shape[:2]
-    sw = max(float(abs(sh[0, 0] - sh[1, 0])), 0.25 * (float(box[2]) - float(box[0])))  # quay nghiêng: 2 vai sát nhau
-    cx = float(sh[:, 0].mean())
-    top = float(sh[:, 1].min())
-    bottom = float(hips[:, 1].max()) if len(hips) else top + 1.4 * sw
+
+    box_width = float(box[2]) - float(box[0])
+    shoulder_width = float(abs(shoulders[0, 0] - shoulders[1, 0]))
+    width = max(shoulder_width, 0.25 * box_width)                    # quay nghiêng: 2 vai sát nhau
+    cx = float(shoulders[:, 0].mean())
+    top = float(shoulders[:, 1].min())
+    bottom = float(hips[:, 1].max()) if len(hips) else top + 1.4 * width
     bottom = min(bottom, float(box[3]))
-    xs = list(sh[:, 0]) + (list(hips[:, 0]) if len(hips) else [])
-    x1 = max(0, int(min(min(xs), cx - sw / 2) - padding))
-    x2 = min(w - 1, int(max(max(xs), cx + sw / 2) + padding))
+
+    xs = [*shoulders[:, 0], *hips[:, 0]]
+    x1 = max(0, int(min(*xs, cx - width / 2) - padding))
+    x2 = min(w - 1, int(max(*xs, cx + width / 2) + padding))
     y1 = max(0, int(top - padding))
     y2 = min(h - 1, int(bottom))
     if x2 - x1 < 8 or y2 - y1 < 8:

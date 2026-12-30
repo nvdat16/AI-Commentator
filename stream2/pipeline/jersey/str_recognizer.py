@@ -1,14 +1,8 @@
-"""Nhận dạng số áo bằng PARSeq (checkpoint fine-tune trên SoccerNet).
-
-Dùng lại code `strhub` trong jersey-number-pipeline/str/parseq. Logic decode và
-tính confidence giống `run_inference` trong jersey-number-pipeline/str.py.
-"""
+"""Đọc số áo bằng PARSeq (fine-tune trên crop thân áo của chính pipeline)."""
 import string
 import sys
-from typing import List, Tuple
 
 import cv2
-import numpy as np
 import torch
 from PIL import Image
 from torchvision import transforms as T
@@ -20,10 +14,13 @@ if str(config.PARSEQ_DIR) not in sys.path:
 
 from strhub.models.parseq.system import PARSeq  # noqa: E402
 
+MAX_TOKENS = 3             # tối đa 2 chữ số + EOS
+DIGIT_CLASSES = 11         # EOS + '0'..'9'
 
-def load_parseq(checkpoint) -> PARSeq:
-    """Tương đương PARSeq.load_from_checkpoint nhưng tương thích torch>=2.6
-    (checkpoint PL 1.9 chứa object Python nên cần weights_only=False)."""
+
+def load_parseq(checkpoint):
+    """Như PARSeq.load_from_checkpoint nhưng chạy được với torch >= 2.6: checkpoint PL 1.9 chứa object Python nên cần
+    weights_only=False."""
     ckpt = torch.load(str(checkpoint), map_location="cpu", weights_only=False)
     hparams = dict(ckpt["hyper_parameters"])
     hparams["charset_test"] = string.digits
@@ -33,32 +30,33 @@ def load_parseq(checkpoint) -> PARSeq:
 
 
 class JerseyNumberRecognizer:
-    def __init__(self, checkpoint, device: str):
+    """PARSeq đọc batch crop thân áo."""
+
+    def __init__(self, checkpoint, device):
+        """Nạp checkpoint lên device."""
         self.device = device
         self.model = load_parseq(checkpoint).eval().to(device)
-        img_size = self.model.hparams.img_size
-        # = SceneTextDataModule.get_transform(img_size) (viết lại để khỏi phụ thuộc lmdb)
         self.transform = T.Compose([
-            T.Resize(img_size, T.InterpolationMode.BICUBIC),
+            T.Resize(self.model.hparams.img_size, T.InterpolationMode.BICUBIC),
             T.ToTensor(),
             T.Normalize(0.5, 0.5),
         ])
 
+    def _to_tensor(self, crop_bgr):
+        """Crop BGR -> tensor đầu vào của PARSeq."""
+        return self.transform(Image.fromarray(cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)))
+
     @torch.no_grad()
-    def predict(self, crops_bgr: List[np.ndarray]) -> List[Tuple[str, float]]:
-        """Trả về [(label, prob)] cho từng torso crop. prob = tích xác suất các ký tự (bỏ EOS)."""
+    def predict(self, crops_bgr):
+        """-> [(nhãn, xác suất)] của từng crop. Xác suất = tích xác suất các ký tự (bỏ EOS)."""
         if not crops_bgr:
             return []
-        batch = torch.stack([
-            self.transform(Image.fromarray(cv2.cvtColor(c, cv2.COLOR_BGR2RGB))) for c in crops_bgr
-        ]).to(self.device)
-        logits = self.model(batch)
-        # tối đa 2 chữ số + EOS, 11 token đầu = EOS + '0'..'9'. Chuyển về CPU 1 lần cho cả batch: decode() lặp từng
-        # crop, trên GPU mỗi crop là 1 lần đồng bộ + copy (batch lớn của --str-batch thì đáng kể).
-        probs_full = logits[:, :3, :11].softmax(-1).float().cpu()
-        preds, probs = self.model.tokenizer.decode(probs_full)
+        batch = torch.stack([self._to_tensor(c) for c in crops_bgr]).to(self.device)
+        logits = self.model(batch)[:, :MAX_TOKENS, :DIGIT_CLASSES]
+        # về CPU 1 lần cho cả batch vì decode() lặp từng crop
+        labels, probs = self.model.tokenizer.decode(logits.softmax(-1).float().cpu())
         out = []
-        for label, p in zip(preds, probs):
-            p = p.float()
-            out.append((label, float(p[:-1].prod()) if len(p) > 1 else 0.0))
+        for label, p in zip(labels, probs):
+            prob = float(p[:-1].prod()) if len(p) > 1 else 0.0
+            out.append((label, prob))
         return out

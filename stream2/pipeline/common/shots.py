@@ -1,10 +1,7 @@
-"""Phát hiện cắt cảnh (shot boundary) trong feed broadcast nhiều góc máy.
+"""Phát hiện cắt cảnh bằng histogram màu HSV của frame thu nhỏ.
 
-So sánh histogram màu HSV (Hue x Saturation) của frame thu nhỏ:
-  - cắt cứng: khoảng cách Bhattacharyya giữa 2 frame liền kề vượt ngưỡng tuyệt đối VÀ lớn hơn nhiều
-    lần mức thay đổi bình thường gần đây (ngưỡng thích ứng: camera pan nhanh cũng làm histogram đổi);
-  - chuyển cảnh mờ (crossfade/wipe): so frame hiện tại với frame `gradual_window` frame trước.
-Sau mỗi lần cắt, bỏ qua `min_shot_len` frame để một crossfade không bị đếm thành nhiều cut.
+  - cắt cứng: khác frame trước vượt ngưỡng VÀ lớn hơn nhiều lần mức gần đây (camera lia nhanh cũng làm histogram đổi);
+  - chuyển cảnh mờ: so với frame cách đó `gradual_window` frame.
 """
 from collections import deque
 
@@ -12,11 +9,28 @@ import cv2
 import numpy as np
 
 
+def _histogram(small):
+    """Histogram Hue x Saturation đã chuẩn hoá."""
+    hsv = cv2.cvtColor(cv2.resize(small, (160, 90), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)
+    h = cv2.calcHist([hsv], [0, 1], None, [30, 32], [0, 180, 0, 256])
+    return cv2.normalize(h, h, 1, 0, cv2.NORM_L1)
+
+
+def _distance(a, b):
+    """Khoảng cách Bhattacharyya giữa 2 histogram."""
+    return cv2.compareHist(a, b, cv2.HISTCMP_BHATTACHARYYA)
+
+
 class ShotDetector:
-    def __init__(self, threshold=0.4, adaptive=3.0, gradual_threshold=0.5, gradual_window=8,
-                 min_shot_len=10, history=30):
-        self.threshold, self.adaptive = threshold, adaptive
-        self.gradual_threshold, self.gradual_window = gradual_threshold, gradual_window
+    """Sau update(): shot_id = số thứ tự shot, last_diff = khoảng cách histogram với frame trước."""
+
+    def __init__(self, threshold=0.4, adaptive=3.0, gradual_threshold=0.5, gradual_window=8, min_shot_len=10,
+                 history=30):
+        """min_shot_len: số frame bỏ qua sau mỗi lần cắt, để 1 lần chuyển mờ không bị đếm nhiều lần."""
+        self.threshold = threshold
+        self.adaptive = adaptive
+        self.gradual_threshold = gradual_threshold
+        self.gradual_window = gradual_window
         self.min_shot_len = min_shot_len
         self.diffs = deque(maxlen=history)               # khoảng cách giữa các frame liền kề gần đây
         self.hists = deque(maxlen=gradual_window + 1)
@@ -24,33 +38,26 @@ class ShotDetector:
         self.since_cut = 0
         self.last_diff = 0.0
 
-    @staticmethod
-    def _hist(frame):
-        small = cv2.resize(frame, (160, 90), interpolation=cv2.INTER_AREA)
-        hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
-        h = cv2.calcHist([hsv], [0, 1], None, [30, 32], [0, 180, 0, 256])
-        return cv2.normalize(h, h, 1, 0, cv2.NORM_L1)
-
-    def update(self, frame, small=None) -> bool:
-        """True nếu frame này mở đầu một shot mới (frame đầu tiên cũng tính là cut).
-        small: ảnh đã thu nhỏ sẵn (vd MotionTracker.small) -> tính histogram từ đó (0.07 ms thay vì 2 ms ở 1080p)."""
-        h = self._hist(frame if small is None else small)
-        if not self.hists:
-            cut = True
-            self.last_diff = 0.0
-        else:
-            d = cv2.compareHist(self.hists[-1], h, cv2.HISTCMP_BHATTACHARYYA)
-            self.last_diff = d
-            typical = float(np.median(self.diffs)) if self.diffs else 0.0
-            hard = d > max(self.threshold, self.adaptive * typical)
-            gradual = (len(self.hists) > self.gradual_window and
-                       cv2.compareHist(self.hists[0], h, cv2.HISTCMP_BHATTACHARYYA) > self.gradual_threshold)
-            cut = (hard or gradual) and self.since_cut >= self.min_shot_len
-            self.diffs.append(d)
-        if cut:
+    def update(self, small):
+        """small: ảnh BGR đã thu nhỏ. -> True nếu frame này mở đầu shot mới (kể cả frame đầu tiên)."""
+        hist = _histogram(small)
+        is_cut = not self.hists or self._is_cut(hist)
+        if is_cut:
             self.shot_id += 1
             self.since_cut = 0
             self.hists.clear()
         self.since_cut += 1
-        self.hists.append(h)
-        return cut
+        self.hists.append(hist)
+        return is_cut
+
+    def _is_cut(self, hist):
+        """So với các frame trước, cập nhật last_diff."""
+        self.last_diff = _distance(self.hists[-1], hist)
+        typical = float(np.median(self.diffs)) if self.diffs else 0.0
+        self.diffs.append(self.last_diff)
+        if self.since_cut < self.min_shot_len:
+            return False
+        if self.last_diff > max(self.threshold, self.adaptive * typical):
+            return True
+        window_full = len(self.hists) > self.gradual_window
+        return window_full and _distance(self.hists[0], hist) > self.gradual_threshold

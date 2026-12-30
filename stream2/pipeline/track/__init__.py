@@ -1,1 +1,1 @@
-"""Bám vết: dời box giữa các frame detect, phần bổ sung cho BoT-SORT."""
+"""Bám vết: BoT-SORT, dời box bằng optical flow ở frame không detect."""
