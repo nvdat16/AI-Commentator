@@ -1,1 +1,1 @@
-"""Danh tính cầu thủ: chia đội, ngoại hình, nối và cắt track."""
+"""Danh tính cầu thủ: chia đội, nối track đứt, memory ngoại hình."""

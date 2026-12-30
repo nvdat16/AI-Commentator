@@ -1,1 +1,1 @@
-"""Phần dùng chung: thiết bị, đo thời gian, luồng phụ, chuyển động camera, cắt cảnh."""
+"""Phần dùng chung: thiết bị, đo thời gian, luồng phụ, camera, cắt cảnh, đọc / ghi video, phép tính box, batch ảnh."""

@@ -1,58 +1,46 @@
-"""Legibility classifier (ResNet34) — ảnh cầu thủ có nhìn thấy/đọc được số áo không.
-
-Kiến trúc và tiền xử lý giống `LegibilityClassifier34` + transform 'test' trong
-jersey-number-pipeline, để load trực tiếp weights SoccerNet đã train sẵn.
-
-Tốc độ (2026-12-12, experiments/legibility_speed_2026-12-12): tiền xử lý bằng cv2.resize (bilinear, như
-transforms.Resize) + chuẩn hoá trên GPU thay cho PIL / ToTensor trên CPU, và forward fp16 trên CUDA / MPS.
-Trên 1 390 crop thật: 66.5 -> 54.9 ms / frame detect, xác suất lệch TB 0.0004, không crop nào đổi quyết định ở 0.5.
-"""
-from typing import List
-
-import cv2
+"""Phân loại crop cầu thủ có nhìn rõ số áo không (ResNet34, weights của Koshkina & Elder, CVPRW 2024)."""
 import numpy as np
 import torch
 from torch import nn
 from torchvision import models
 
-INPUT_SIZE = 256
-MEAN = (0.485, 0.456, 0.406)
-STD = (0.229, 0.224, 0.225)
+from pipeline.common.images import IMAGENET_MEAN, IMAGENET_STD, channel_tensor, crops_to_tensor
+
+INPUT_SIZE = (256, 256)
 
 
 class LegibilityClassifier34(nn.Module):
+    """ResNet34 với 1 đầu ra. Không đổi tên module: phải khớp file trọng số."""
+
     def __init__(self):
+        """Mạng chưa có trọng số."""
         super().__init__()
         self.model_ft = models.resnet34(weights=None)
         self.model_ft.fc = nn.Linear(self.model_ft.fc.in_features, 1)
 
     def forward(self, x):
+        """-> xác suất rõ số (N, 1)."""
         return torch.sigmoid(self.model_ft(x))
 
 
 class LegibilityModel:
-    def __init__(self, weights_path, device: str, threshold: float = 0.5, half: bool = None):
+    """fp16 trên GPU, fp32 trên CPU (CPU chạy fp16 chậm / thiếu kernel)."""
+
+    def __init__(self, weights_path, device):
+        """Nạp trọng số lên device."""
         self.device = device
-        self.threshold = threshold
+        self.dtype = torch.float32 if device == "cpu" else torch.float16
         self.model = LegibilityClassifier34()
-        state = torch.load(str(weights_path), map_location="cpu")
-        self.model.load_state_dict(state)
-        # fp16 chỉ trên GPU (CPU chạy fp16 chậm / thiếu kernel)
-        self.half = (str(device).split(":")[0] in ("cuda", "mps")) if half is None else half
-        self.model.to(device).eval()
-        if self.half:
-            self.model.half()
-        dt = torch.float16 if self.half else torch.float32
-        # ảnh BGR uint8 -> RGB, (x / 255 - mean) / std = (x - 255 mean) / (255 std)
-        self.mean = torch.tensor(MEAN, device=device, dtype=dt).view(1, 3, 1, 1) * 255
-        self.std = torch.tensor(STD, device=device, dtype=dt).view(1, 3, 1, 1) * 255
+        self.model.load_state_dict(torch.load(str(weights_path), map_location="cpu"))
+        self.model.eval().to(device, self.dtype)
+        self.mean = channel_tensor(IMAGENET_MEAN, device, self.dtype)
+        self.std = channel_tensor(IMAGENET_STD, device, self.dtype)
 
     @torch.no_grad()
-    def predict(self, crops_bgr: List[np.ndarray]) -> np.ndarray:
-        """Trả về xác suất legible cho từng crop (BGR)."""
+    def predict(self, crops_bgr):
+        """-> xác suất rõ số của từng crop (BGR)."""
         if not crops_bgr:
             return np.zeros(0)
-        a = np.stack([cv2.resize(c, (INPUT_SIZE, INPUT_SIZE), interpolation=cv2.INTER_LINEAR) for c in crops_bgr])
-        x = torch.from_numpy(a).to(self.device).permute(0, 3, 1, 2).flip(1)         # NHWC BGR -> NCHW RGB
-        x = (x.half() if self.half else x.float()).sub_(self.mean).div_(self.std)
+        x = crops_to_tensor(crops_bgr, INPUT_SIZE, self.device).to(self.dtype)
+        x = (x - self.mean) / self.std
         return self.model(x).squeeze(1).float().cpu().numpy()

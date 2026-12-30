@@ -1,8 +1,9 @@
+"""Chọn thiết bị chạy model."""
 import torch
 
 
-def pick_device(requested: str = "auto") -> str:
-    """cuda > mps (Apple Silicon) > cpu."""
+def pick_device(requested="auto"):
+    """'auto' -> cuda, mps (Apple Silicon) hoặc cpu, theo thứ tự ưu tiên."""
     if requested != "auto":
         return requested
     if torch.cuda.is_available():
